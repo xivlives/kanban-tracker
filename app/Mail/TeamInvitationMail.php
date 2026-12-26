@@ -26,14 +26,17 @@ class TeamInvitationMail extends Mailable
 
     public function content(): Content
     {
+        $inviter = $this->invitation->inviter?->name;
+
         return new Content(
             view: 'emails.team-invitation',
             with: [
                 'teamName' => $this->invitation->team->name,
-                'inviterName' => $this->invitation->inviter?->name ?? 'A team admin',
+                'inviterName' => $inviter ?? 'A team admin',
+                'inviterFirst' => $inviter ? explode(' ', trim($inviter))[0] : 'the team admin',
                 'role' => $this->invitation->role,
                 'acceptUrl' => url("/invitations/{$this->invitation->token}"),
-                'expiresAt' => $this->invitation->expires_at?->format('F j, Y'),
+                'expiresAt' => $this->invitation->expires_at?->format('j F Y'),
             ],
         );
     }
