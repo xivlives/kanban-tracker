@@ -1,7 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import TracLogo from '@/Components/TracLogo';
 
-export default function InvitationAccept({ invitation, hasAccount, isLoggedIn, currentUserEmail }) {
+export default function InvitationAccept({ invitation, hasAccount, isLoggedIn, currentUserEmail, emailVerified }) {
     const emailMatch = isLoggedIn && currentUserEmail?.toLowerCase() === invitation.email.toLowerCase();
 
     const handleAccept = () => {
@@ -33,7 +33,22 @@ export default function InvitationAccept({ invitation, hasAccount, isLoggedIn, c
                         <p className="text-sm font-semibold text-gray-900">{invitation.email}</p>
                     </div>
 
-                    {isLoggedIn && emailMatch ? (
+                    {isLoggedIn && emailMatch && !emailVerified ? (
+                        /* Right address, but Meenits hasn't verified it yet */
+                        <div>
+                            <p className="text-sm text-[var(--trac-danger)] mb-4">
+                                Verify <strong>{currentUserEmail}</strong> in Meenits first. Then log out, sign in again and reopen this invitation.
+                            </p>
+                            <Link
+                                href={route('logout')}
+                                method="post"
+                                as="button"
+                                className="trac-btn-primary w-full rounded-lg px-4 py-3 text-sm font-bold"
+                            >
+                                Log out
+                            </Link>
+                        </div>
+                    ) : isLoggedIn && emailMatch ? (
                         /* Logged in with matching email — accept directly */
                         <button
                             onClick={handleAccept}

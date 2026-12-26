@@ -37,8 +37,9 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    // Email verification kept for completeness; SSO users arrive pre-verified, so the
-    // `verified` middleware never bounces here — but the named route must still exist.
+    // Email verification kept for completeness. User doesn't implement MustVerifyEmail, so
+    // the `verified` middleware never bounces here, even for SSO users whose Meenits email
+    // is unverified — but the named route must still exist.
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 

@@ -109,6 +109,7 @@ class TeamInvitationController extends Controller
             'hasAccount' => User::where('email', $invitation->email)->exists(),
             'isLoggedIn' => Auth::check(),
             'currentUserEmail' => Auth::user()?->email,
+            'emailVerified' => (bool) Auth::user()?->hasVerifiedEmail(),
         ]);
     }
 
@@ -132,6 +133,12 @@ class TeamInvitationController extends Controller
         // Verify email match.
         if (strtolower($user->email) !== strtolower($invitation->email)) {
             return back()->with('error', 'This invitation was sent to a different email address. Please log in with the correct account.');
+        }
+
+        // A matching address proves nothing until it is verified: Meenits accounts
+        // can be created with any email.
+        if (! $user->hasVerifiedEmail()) {
+            return back()->withErrors(['email' => 'Verify your email in Meenits first, then log out of Trac, sign in again and reopen this invitation.']);
         }
 
         // Already a member?

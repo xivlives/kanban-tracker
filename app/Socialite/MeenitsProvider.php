@@ -37,7 +37,7 @@ class MeenitsProvider extends AbstractProvider implements ProviderInterface
     /**
      * Fetch the identity from MeenitsApp's userinfo endpoint (GET /api/user).
      *
-     * @return array{id:int|string, name:?string, email:?string, avatar:?string}
+     * @return array{id:int|string, name:?string, email:?string, email_verified?:bool, avatar:?string}
      */
     protected function getUserByToken($token): array
     {

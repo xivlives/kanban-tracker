@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
 
@@ -52,7 +53,11 @@ class MeenitsSsoController extends Controller
                 ->withErrors(['email' => 'Meenits did not return a usable profile.']);
         }
 
-        $this->resolveAndLoginUser($meenitsId, $email, $meenitsUser->getName() ?: $email);
+        $emailVerified = ($meenitsUser->getRaw()['email_verified'] ?? null) === true;
+
+        if (! $this->resolveAndLoginUser($meenitsId, $email, $meenitsUser->getName() ?: $email, $emailVerified)) {
+            return $this->refuseUnverifiedLink();
+        }
 
         // Pull the user's Meenits orgs so we can offer to join their workspaces (Stage F).
         $this->cacheMeenitsOrganizations($meenitsUser->token);
@@ -114,7 +119,11 @@ class MeenitsSsoController extends Controller
             }
 
             // 3. Reuse the existing account resolution logic
-            $this->resolveAndLoginUser($meenitsId, $email, $name);
+            $emailVerified = ($profile['email_verified'] ?? null) === true;
+
+            if (! $this->resolveAndLoginUser($meenitsId, $email, $name, $emailVerified)) {
+                return $this->refuseUnverifiedLink();
+            }
 
             // 4. Fetch the user's Meenits orgs so we can offer to join their workspaces (Stage F).
             $this->cacheMeenitsOrganizations($token);
@@ -134,22 +143,35 @@ class MeenitsSsoController extends Controller
 
     /**
      * Shared logic to find or create a user based on their Meenits identity and log them in.
-     * 
+     * Returns false, with nobody logged in, when linking is refused.
+     *
+     * Anyone can sign up on Meenits with an address they don't own, so an email is only
+     * trusted when Meenits says it is verified (a missing field counts as unverified).
+     *
      * Resolution order (identity-first):
      *   1. existing user by meenits_user_id (already linked);
-     *   2. else existing user by email → link it (set meenits_user_id);  [Stage D]
+     *   2. else existing user by email → link it if the email is verified, else refuse;  [Stage D]
      *   3. else create a new user + personal team.
      */
-    private function resolveAndLoginUser(int|string $meenitsId, string $email, string $name): void
+    private function resolveAndLoginUser(int|string $meenitsId, string $email, string $name, bool $emailVerified): bool
     {
         $user = User::where('meenits_user_id', $meenitsId)->first();
 
         if (! $user) {
             // Link an existing local account by email (first SSO login), or create one.
-            $user = DB::transaction(function () use ($name, $meenitsId, $email) {
+            $user = DB::transaction(function () use ($name, $meenitsId, $email, $emailVerified) {
                 $existing = User::where('email', $email)->lockForUpdate()->first();
 
                 if ($existing) {
+                    if (! $emailVerified) {
+                        return null;
+                    }
+
+                    // Linked to someone else until now: whoever held it before is out.
+                    if ($existing->meenits_user_id) {
+                        $this->endExistingAccess($existing);
+                    }
+
                     $existing->forceFill([
                         'meenits_user_id' => $meenitsId,
                         'email_verified_at' => $existing->email_verified_at ?? now(),
@@ -164,20 +186,50 @@ class MeenitsSsoController extends Controller
                     'meenits_user_id' => $meenitsId,
                 ]);
 
-                // password (none — SSO user) + email_verified_at (Meenits already
-                // verified them) are not mass-fillable, so set them explicitly.
+                // password (none — SSO user) + email_verified_at are not
+                // mass-fillable, so set them explicitly.
                 $created->forceFill([
                     'password' => null,
-                    'email_verified_at' => now(),
+                    'email_verified_at' => $emailVerified ? now() : null,
                 ])->save();
 
                 Team::createPersonalFor($created);
 
                 return $created;
             });
+
+            if (! $user) {
+                return false;
+            }
+        } elseif ($emailVerified && ! $user->email_verified_at && strcasecmp($user->email, $email) === 0) {
+            // Verified in Meenits since the last sign-in.
+            $user->forceFill(['email_verified_at' => now()])->save();
         }
 
         Auth::login($user, remember: true);
+
+        return true;
+    }
+
+    /** Sign the account out everywhere: "remember me" cookies, API tokens and open sessions. */
+    private function endExistingAccess(User $user): void
+    {
+        $user->setRememberToken(Str::random(60)); // saved by the caller
+        $user->tokens()->delete();
+
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))
+                ->table(config('session.table'))
+                ->where('user_id', $user->id)
+                ->delete();
+        }
+    }
+
+    private function refuseUnverifiedLink(): RedirectResponse
+    {
+        return redirect()->route('login')->withErrors([
+            'email' => 'A Trac account already uses this email. Verify your email in Meenits first, then sign in here again.',
+        ]);
     }
 
     /**
