@@ -96,4 +96,14 @@ class User extends Authenticatable
     {
         return $this->role === 'member';
     }
+    /**
+     * Accounts that sign in through Meenits have no password here. The framework compares
+     * this value when it reads a "remember me" cookie and crashes on null, so give it an
+     * empty string: password checks always reject that.
+     */
+    public function getAuthPassword(): string
+    {
+        return $this->password ?? '';
+    }
+
 }
