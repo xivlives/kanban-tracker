@@ -42,6 +42,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Join a Meenits org's Trac workspace (Stage F — unified org workspaces).
     Route::post('workspaces/{meenitsOrgUuid}/join', [WorkspaceController::class, 'join'])
         ->name('workspaces.join');
+    // Where Meenits sends people to see a meeting's action items on the board.
+    Route::get('boards/{board}', [WorkspaceController::class, 'openBoard'])
+        ->whereNumber('board')->name('boards.open');
 
     // Team members (settings)
     Route::get('team/members', [TeamMemberController::class, 'index'])->name('team.members.index');

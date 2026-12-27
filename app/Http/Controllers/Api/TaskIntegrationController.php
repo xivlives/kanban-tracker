@@ -16,7 +16,9 @@ use Illuminate\Http\Request;
  * Authenticated by a Sanctum personal access token the MeenitsTrac user pastes
  * into their MeenitsApp org integration settings. MeenitsApp pushes meeting
  * action items here; they land as kanban tasks in the user's "Action Items from
- * Meenits" project. Idempotent on `external_id` so re-pushes update, not duplicate.
+ * Meenits" project. Idempotent on `external_id`: an item that is already on the board
+ * is left exactly as Trac has it, because the board is where people move, rename and
+ * reassign it. Sending it again must never undo that.
  */
 class TaskIntegrationController extends Controller
 {
@@ -35,7 +37,7 @@ class TaskIntegrationController extends Controller
         ]);
     }
 
-    /** Create/update kanban tasks from a batch of meeting action items. */
+    /** Create kanban tasks from a batch of meeting action items; ones already there are kept. */
     public function bulkTasks(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -92,6 +94,18 @@ class TaskIntegrationController extends Controller
 
         $results = [];
         foreach ($data['tasks'] as $t) {
+            // Already on the board: keep the column, date, person and title people gave it
+            // here. Checked before the assignee so a repeat can't re-add someone to the team.
+            $existing = ! empty($t['external_id'])
+                ? Task::where('project_id', $project->id)->where('external_id', $t['external_id'])->first()
+                : null;
+
+            if ($existing) {
+                $results[] = ['id' => $existing->id, 'action' => 'kept', 'external_id' => $existing->external_id];
+
+                continue;
+            }
+
             $sourceRef = $t['source_ref'] ?? [];
 
             // Resolve assignee by Meenits identity first (auto-adding them to the team),
@@ -115,22 +129,13 @@ class TaskIntegrationController extends Controller
                 'external_id' => $t['external_id'] ?? null,
             ];
 
-            $existing = ! empty($t['external_id'])
-                ? Task::where('project_id', $project->id)->where('external_id', $t['external_id'])->first()
-                : null;
-
-            if ($existing) {
-                $existing->update($attrs);
-                $results[] = ['id' => $existing->id, 'action' => 'updated', 'external_id' => $existing->external_id];
-            } else {
-                $task = $project->tasks()->create($attrs);
-                $results[] = ['id' => $task->id, 'action' => 'created', 'external_id' => $task->external_id];
-            }
+            $task = $project->tasks()->create($attrs);
+            $results[] = ['id' => $task->id, 'action' => 'created', 'external_id' => $task->external_id];
         }
 
         return response()->json([
             'project' => ['id' => $project->id, 'name' => $project->name],
-            'board_url' => url('/projects/' . $project->id),
+            'board_url' => route('boards.open', $project->id),
             'tasks' => $results,
             'count' => count($results),
         ], 201);

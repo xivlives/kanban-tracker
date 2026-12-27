@@ -92,4 +92,40 @@ class WorkspaceJoinTest extends TestCase
         $this->assertTrue($existing->fresh()->hasMember($joiner));
         $this->assertSame('member', $existing->fresh()->memberRole($joiner));
     }
+
+    /** A board on the Trac team of Meenits org "org-1". */
+    private function orgBoard(): \App\Models\Project
+    {
+        $owner = $this->member();
+        $team = Team::findOrCreateForMeenitsOrg('org-1', 'Acme', $owner);
+
+        return \App\Models\Project::create(['team_id' => $team->id, 'user_id' => $owner->id, 'name' => 'Action Items from Meenits']);
+    }
+
+    public function test_opening_a_board_from_meenits_seats_an_org_member_first(): void
+    {
+        $board = $this->orgBoard();
+        $user = $this->member();
+
+        $this->actingAs($user)
+            ->withSession(['meenits_orgs' => [['uuid' => 'org-1', 'name' => 'Acme', 'type' => 'team', 'role' => 'member']]])
+            ->get(route('boards.open', $board->id))
+            ->assertRedirect(route('projects.show', $board->id));
+
+        $this->assertTrue($board->team->hasMember($user));
+        $this->get(route('projects.show', $board->id))->assertOk();
+    }
+
+    public function test_opening_a_board_from_meenits_does_not_let_an_outsider_in(): void
+    {
+        $board = $this->orgBoard();
+        $user = $this->member();
+
+        $this->actingAs($user)->withSession(['meenits_orgs' => []])
+            ->get(route('boards.open', $board->id))
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertFalse($board->team->hasMember($user));
+        $this->get(route('boards.open', 999999))->assertRedirect(route('dashboard'));
+    }
 }

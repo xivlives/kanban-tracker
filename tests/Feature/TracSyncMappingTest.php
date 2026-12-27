@@ -164,4 +164,37 @@ class TracSyncMappingTest extends TestCase
         $response->assertJson(['count' => 0]);
         $this->assertDatabaseMissing('tasks', ['title' => 'Should not land']);
     }
+
+    public function test_sending_an_item_again_keeps_what_people_changed_on_the_board(): void
+    {
+        $this->connector();
+        $helper = User::factory()->create(['meenits_user_id' => 555]);
+        $push = fn () => $this->postJson('/api/tasks/bulk', [
+            'workspace' => ['type' => 'team', 'meenits_org_uuid' => 'org-uuid-7', 'name' => 'Acme'],
+            'tasks' => [[
+                'title' => 'Order boxes', 'status' => 'pending', 'due_date' => '2027-01-05',
+                'external_id' => 'meenits:actionitem:70', 'assignee_meenits_user_id' => 555,
+            ]],
+        ])->assertCreated();
+
+        $id = $push()->json('tasks.0.id');
+        $team = Team::where('meenits_org_uuid', 'org-uuid-7')->first();
+        $this->assertTrue($team->hasMember($helper));
+
+        // Someone finishes it, renames it, moves the date, and the helper leaves the team.
+        \App\Models\Task::find($id)->update([
+            'title' => 'Order 200 boxes', 'status' => 'done', 'due_date' => '2027-01-09', 'assigned_to' => null,
+        ]);
+        $team->users()->detach($helper->id);
+
+        $push()->assertJsonPath('tasks.0.id', $id)->assertJsonPath('tasks.0.action', 'kept')->assertJsonPath('count', 1);
+
+        $task = \App\Models\Task::find($id);
+        $this->assertSame(1, \App\Models\Task::count());
+        $this->assertSame('Order 200 boxes', $task->title);
+        $this->assertSame('done', $task->status);
+        $this->assertSame('2027-01-09', $task->due_date->toDateString());
+        $this->assertNull($task->assigned_to);
+        $this->assertFalse($team->fresh()->hasMember($helper));
+    }
 }
