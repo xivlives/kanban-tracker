@@ -23,7 +23,7 @@ function place(columns, shown, { source, destination, draggableId }) {
     return { ...next, [destination.droppableId]: list };
 }
 
-function Column({ status, count, tasks, hidden, onMore, onAdd, onOpen, phoneActive }) {
+function Column({ status, count, tasks, hidden, onMore, onAdd, onOpen, onPlay, phoneActive }) {
     return (
         <section aria-label={status.label} className={cx('min-w-0 flex-col gap-2 rounded-[20px] bg-weak p-2 lg:flex', phoneActive ? 'flex' : 'hidden')}>
             <ColumnHeader status={status.id} count={count} onAdd={onAdd} />
@@ -39,7 +39,7 @@ function Column({ status, count, tasks, hidden, onMore, onAdd, onOpen, phoneActi
                                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onOpen(task); } }}
                                         className="cursor-pointer rounded-xl pb-2"
                                     >
-                                        <TaskCard task={task} className={isDragging ? '-rotate-2 border-trac shadow-lift' : 'border-line shadow-xs hover:border-trac-200'} />
+                                        <TaskCard task={task} onPlay={onPlay} className={isDragging ? '-rotate-2 border-trac shadow-lift' : 'border-line shadow-xs hover:border-trac-200'} />
                                     </div>
                                 )}
                             </Draggable>
@@ -94,7 +94,7 @@ export default function Show({ tasks, users = [], labels = [] }) {
 
     return (
         <ProjectLayout tab="board" tools={{ search, onSearch: setSearch, filters }}>
-            {({ create, open }) => (
+            {({ create, open, play }) => (
                 <>
                     <div role="group" aria-label="Column" className="scrollbar-none -mx-4 flex flex-none gap-2 overflow-x-auto px-4 py-0.5 lg:hidden">
                         {STATUSES.map((s) => (
@@ -111,7 +111,7 @@ export default function Show({ tasks, users = [], labels = [] }) {
                             {STATUSES.map((s) => (
                                 <Column
                                     key={s.id} status={s} tasks={shown[s.id]} count={filtered[s.id].length} hidden={filtered[s.id].length - shown[s.id].length}
-                                    onMore={() => setAllDone(true)} onAdd={() => create(s.id)} onOpen={open} phoneActive={s.id === phoneColumn}
+                                    onMore={() => setAllDone(true)} onAdd={() => create(s.id)} onOpen={open} onPlay={play} phoneActive={s.id === phoneColumn}
                                 />
                             ))}
                         </div>

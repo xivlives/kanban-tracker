@@ -34,11 +34,11 @@ function ViewPicker({ tab, project }) {
 
 /**
  * Header, tabs and task dialogs around every project view.
- * `tools` are the search and filters ({ search, onSearch, filters }); `children` receives { create, open }.
+ * `tools` are the search and filters ({ search, onSearch, filters }); `children` receives { create, open, play }.
  */
 export default function ProjectLayout({ tab, tools, bodyClass, children }) {
     const { project, users = [], labels = [] } = usePage().props;
-    const { create, open, dialogs } = useTaskDialogs({ project, users, labels });
+    const { create, open, play, dialogs } = useTaskDialogs({ project, users, labels });
     const label = TABS.find((t) => t.id === tab).label;
     const { tasks_count: total = 0, done_tasks_count: done = 0 } = project;
 
@@ -71,7 +71,7 @@ export default function ProjectLayout({ tab, tools, bodyClass, children }) {
             <Head title={`${project.name}: ${label}`} />
             <div className="lg:hidden"><Tools lead={<ViewPicker tab={tab} project={project} />} {...tools} /></div>
             {tools && <div className="max-lg:hidden"><Tools {...tools} /></div>}
-            {typeof children === 'function' ? children({ create, open }) : children}
+            {typeof children === 'function' ? children({ create, open, play }) : children}
             {dialogs}
         </SidebarLayout>
     );

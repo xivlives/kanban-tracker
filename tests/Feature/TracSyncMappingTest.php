@@ -227,5 +227,21 @@ class TracSyncMappingTest extends TestCase
     public function test_a_task_typed_by_hand_has_no_meeting_link(): void
     {
         $this->assertNull((new Task(['title' => 'Mine']))->meeting_link);
+        $this->assertNull((new Task(['title' => 'Mine']))->meeting_player);
+    }
+
+    public function test_the_player_address_is_always_on_meenits(): void
+    {
+        config(['services.meenits.url' => 'https://meenits.test']);
+        $player = fn (array $task) => (new Task)->forceFill($task + ['source_app' => 'meenits'])->toArray()['meeting_player'];
+
+        $this->assertSame('https://meenits.test/open/meeting/7/player?item=41', $player([
+            'external_id' => 'meenits:actionitem:41',
+            'source_ref' => ['meeting_id' => 7, 'meeting_url' => 'https://evil.test/open/meeting/7'],
+        ]));
+        $this->assertSame('https://meenits.test/open/meeting/7/player', $player(['external_id' => 'other:41', 'source_ref' => ['meeting_id' => '7']]));
+        $this->assertNull($player(['source_ref' => ['meeting_id' => '7/../../x']]));
+        $this->assertNull($player(['source_ref' => null]));
+        $this->assertNull($player(['source_app' => 'elsewhere', 'source_ref' => ['meeting_id' => 7]]));
     }
 }

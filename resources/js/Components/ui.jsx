@@ -203,8 +203,18 @@ export function LabelBadge({ label }) {
 }
 
 const meetingHint = (title) => (title ? `From the meeting: ${title}` : 'From a Meenits meeting');
-export const MeetingBadge = ({ title }) => (
-    <span title={meetingHint(title)} className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md bg-trac-lime pl-1.5 pr-2 text-xs font-medium text-trac-950">
+const BADGE = 'inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md bg-trac-lime pl-1.5 pr-2 text-xs font-medium text-trac-950';
+/** With `onPlay` the tag is a button that plays the meeting. Its touch area is larger than the tag. */
+export const MeetingBadge = ({ title, onPlay }) => onPlay ? (
+    <button
+        type="button" title="Play the meeting" aria-label={`From meeting${title ? `, ${title}` : ''}. Play the recording`}
+        onClick={(e) => { e.stopPropagation(); onPlay(); }} onKeyDown={(e) => e.stopPropagation()}
+        className={cx(BADGE, "relative after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] hover:brightness-95 max-sm:after:-inset-y-3")}
+    >
+        <Zap size={12} strokeWidth={2.2} aria-hidden />From meeting
+    </button>
+) : (
+    <span title={meetingHint(title)} className={BADGE}>
         <Zap size={12} strokeWidth={2.2} aria-hidden />From meeting
     </span>
 );
@@ -265,7 +275,8 @@ export function EmptyState({ icon: Icon, title, text, children, className }) {
 }
 
 /** A dialog on computers, a full screen on phones. Pass `onSubmit` to make it a form. */
-export function Dialog({ open = true, onClose, title, sub, width = 520, footer, onSubmit, header, small, children }) {
+/** `side` is a second card beside the dialog. It is part of it: pressing it does not close the dialog. */
+export function Dialog({ open = true, onClose, title, sub, width = 520, footer, onSubmit, header, small, side, children }) {
     const Body = onSubmit ? 'form' : 'div';
     return (
         <HDialog open={open} onClose={onClose} className="relative z-50">
@@ -274,10 +285,10 @@ export function Dialog({ open = true, onClose, title, sub, width = 520, footer, 
                 <div className={cx('flex min-h-full items-start justify-center sm:px-4 sm:pb-6 sm:pt-[72px]', small && 'max-sm:items-center')}>
                     <DialogPanel
                         transition
-                        className={cx('w-full bg-white text-ink shadow-lift transition duration-150 data-[closed]:translate-y-2 data-[closed]:opacity-0 sm:rounded-[20px]', small ? 'max-sm:rounded-[20px]' : 'max-sm:min-h-dvh max-sm:!max-w-none')}
-                        style={{ maxWidth: width }}
+                        className={cx('flex w-full items-start gap-4 text-ink transition duration-150 data-[closed]:translate-y-2 data-[closed]:opacity-0', !small && 'max-sm:!max-w-none')}
+                        style={{ maxWidth: side ? width + 400 : width }}
                     >
-                        <Body onSubmit={onSubmit} className={cx('flex flex-col', !small && 'max-sm:min-h-dvh')}>
+                        <Body onSubmit={onSubmit} className={cx('flex min-w-0 flex-1 flex-col bg-white shadow-lift sm:rounded-[20px]', small ? 'max-sm:rounded-[20px]' : 'max-sm:min-h-dvh')}>
                             {header ?? (
                                 <div className="flex items-start gap-3 pl-6 pr-4 pt-5 max-sm:items-center max-sm:border-b max-sm:border-line max-sm:py-1.5 max-sm:pl-5 max-sm:pr-2">
                                     <div className="flex-1">
@@ -290,6 +301,7 @@ export function Dialog({ open = true, onClose, title, sub, width = 520, footer, 
                             {header ? children : <div className="flex flex-1 flex-col gap-4 px-6 pb-6 pt-4 max-sm:px-5 max-sm:py-5">{children}</div>}
                             {footer && <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line px-6 py-4 max-sm:sticky max-sm:bottom-0 max-sm:bg-white max-sm:px-4 max-sm:py-3 max-sm:last:rounded-b-[20px]">{footer}</div>}
                         </Body>
+                        {side}
                     </DialogPanel>
                 </div>
             </div>

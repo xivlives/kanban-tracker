@@ -32,7 +32,7 @@ class Task extends Model
         'sort_order' => 'integer',
     ];
 
-    protected $appends = ['meeting_link'];
+    protected $appends = ['meeting_link', 'meeting_player'];
 
     /**
      * Where the meeting behind this task opens in Meenits. Tasks sent before the
@@ -49,6 +49,25 @@ class Task extends Model
 
             return $this->source_ref['meeting_url']
                 ?? (is_numeric($id) ? config('services.meenits.url').'/open/meeting/'.(int) $id : null);
+        });
+    }
+
+    /**
+     * The Meenits page that plays this task's meeting, from the moment the task
+     * was agreed. Always on our own Meenits address, never one sent with the task,
+     * because Trac shows it inside its own page.
+     */
+    protected function meetingPlayer(): Attribute
+    {
+        return Attribute::get(function () {
+            $id = $this->source_app === 'meenits' ? ($this->source_ref['meeting_id'] ?? null) : null;
+            if (! is_numeric($id)) {
+                return null;
+            }
+
+            $item = preg_match('/^meenits:actionitem:(\d+)$/', (string) $this->external_id, $found) ? '?item='.$found[1] : '';
+
+            return config('services.meenits.url').'/open/meeting/'.(int) $id.'/player'.$item;
         });
     }
 

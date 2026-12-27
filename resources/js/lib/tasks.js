@@ -104,6 +104,15 @@ export function ago(value) {
     return longDay(value);
 }
 
+/** Seconds into a recording as 12:40, or 1:02:40 past the hour. */
+export function clock(seconds) {
+    const s = Math.max(0, Math.floor(seconds || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
 /** Tasks sent over from a Meenits meeting carry this source (see TaskIntegrationController). */
 export const fromMeeting = (task) => task.source_app === 'meenits';
 

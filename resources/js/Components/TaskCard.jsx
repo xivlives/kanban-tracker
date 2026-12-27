@@ -3,13 +3,13 @@ import { Avatar, cx, Due, LabelBadge, MeetingBadge, Priority, StatusDot } from '
 import { fromMeeting, statusOf } from '@/lib/tasks';
 
 /** What a task looks like on a board. */
-export function TaskCard({ task, className, titleClass, children }) {
+export function TaskCard({ task, className, titleClass, onPlay, children }) {
     const done = task.status === 'done';
     const flagged = !done && ['urgent', 'high'].includes(task.priority);
     const meeting = fromMeeting(task);
     return (
         <div className={cx('flex flex-col gap-2.5 rounded-xl border bg-white p-3.5 text-left', className ?? 'border-line shadow-xs')}>
-            {(task.label || meeting) && <div className="flex flex-wrap gap-1.5"><LabelBadge label={task.label} />{meeting && <MeetingBadge title={task.source_ref?.meeting_title} />}</div>}
+            {(task.label || meeting) && <div className="flex flex-wrap gap-1.5"><LabelBadge label={task.label} />{meeting && <MeetingBadge title={task.source_ref?.meeting_title} onPlay={onPlay && task.meeting_player ? () => onPlay(task) : undefined} />}</div>}
             {children ?? <div className={cx('break-words text-sm font-medium', done && 'text-sub', titleClass)}>{task.title}</div>}
             <div className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                 <span className="font-medium text-sub">{task.task_key}</span>

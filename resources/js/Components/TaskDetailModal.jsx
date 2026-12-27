@@ -1,14 +1,15 @@
 import { useForm, router } from '@inertiajs/react';
 import { DialogTitle } from '@headlessui/react';
-import { ArrowUpRight, Flag, Tag, Trash2, X, Zap } from 'lucide-react';
+import { ArrowUpRight, Flag, Pause, Play, Tag, Trash2, X, Zap } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { MeetingPlayerBeside } from '@/Components/MeetingPlayer';
 import { Button, ConfirmDialog, cx, Dialog, Field, IconButton, MeetingBadge } from '@/Components/ui';
-import { dayOf, fromMeeting, PRIORITIES, STATUSES } from '@/lib/tasks';
+import { clock, dayOf, fromMeeting, PRIORITIES, STATUSES } from '@/lib/tasks';
 
 const safeUrl = (url) => (/^https?:\/\//i.test(url ?? '') ? url : null);
 
 /** Open one task to read, change or delete it. */
-export default function TaskDetailModal({ task, users = [], labels = [], onClose }) {
+export default function TaskDetailModal({ task, users = [], labels = [], playing = false, onClose }) {
     const listId = useId();
     const titleRef = useRef(null);
     const [confirming, setConfirming] = useState(false);
@@ -25,6 +26,13 @@ export default function TaskDetailModal({ task, users = [], labels = [], onClose
     const set = (key) => (e) => setData(key, e.target.value);
     const meeting = fromMeeting(task) ? task.source_ref ?? {} : null;
     const meetingLink = safeUrl(task.meeting_link);
+    const [playerOpen, setPlayerOpen] = useState(playing);
+    const [playback, setPlayback] = useState(null);
+    const player = useRef(null);
+    const playingThis = playerOpen && playback?.playing && playback.item === playback.own;
+    // Until the player has something to play (still loading, or asking to sign in) a press closes it again.
+    const pressPlay = () => (playerOpen && playback ? player.current.toggle() : setPlayerOpen(!playerOpen));
+    const closePlayer = () => { setPlayerOpen(false); setPlayback(null); };
 
     // The title grows with its text instead of scrolling inside one line.
     useEffect(() => {
@@ -44,6 +52,7 @@ export default function TaskDetailModal({ task, users = [], labels = [], onClose
     return (
         <Dialog
             onClose={onClose} onSubmit={save} width={880}
+            side={playerOpen && <MeetingPlayerBeside ref={player} task={task} onPlayback={setPlayback} onClose={closePlayer} />}
             header={
                 <div className="flex items-center gap-2.5 border-b border-line py-3 pl-6 pr-3 max-sm:py-1.5 max-sm:pl-5 max-sm:pr-2">
                     <DialogTitle className="text-sm font-semibold text-sub"><span className="sr-only">Task </span>{task.task_key || `#${task.id}`}</DialogTitle>
@@ -81,7 +90,15 @@ export default function TaskDetailModal({ task, users = [], labels = [], onClose
                                 <div className="text-[13px] leading-[18px] text-sub">From meeting</div>
                                 <div className="truncate text-sm font-medium">{meeting.meeting_title || 'A Meenits meeting'}</div>
                             </div>
-                            {meetingLink && (
+                            {task.meeting_player ? (
+                                <button
+                                    type="button" aria-pressed={Boolean(playingThis)} onClick={pressPlay}
+                                    className={cx('inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-3 text-sm font-semibold max-sm:h-11', playingThis ? 'border-trac bg-trac-50 text-trac-800' : 'border-line bg-white hover:bg-weak')}
+                                >
+                                    {playingThis ? <Pause size={15} strokeWidth={2.2} aria-hidden /> : <Play size={15} strokeWidth={2.2} aria-hidden />}
+                                    {playerOpen && Number.isFinite(playback?.at) ? `${playingThis ? 'Playing' : 'Play'} from ${clock(playback.at)}` : playingThis ? 'Playing' : 'Play recording'}
+                                </button>
+                            ) : meetingLink && (
                                 <a href={meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-trac-800 hover:text-trac-950">
                                     Open meeting<ArrowUpRight size={15} aria-hidden />
                                 </a>
