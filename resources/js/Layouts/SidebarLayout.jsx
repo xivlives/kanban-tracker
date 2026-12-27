@@ -177,11 +177,11 @@ export default function SidebarLayout({ title, sub, actions, header, phoneAction
     return (
         <div className="flex min-h-dvh bg-white text-ink">
             {!header && title && <Head title={title} />}
-            <aside className={cx('sticky top-0 h-dvh flex-none transition-[width] duration-200 max-lg:hidden', collapsed ? 'w-16' : 'w-[216px]')}>
+            <aside className={cx('sticky top-0 z-30 h-dvh flex-none transition-[width] duration-200 max-lg:hidden', collapsed ? 'w-16' : 'w-[216px]')}>
                 <div
                     onMouseEnter={() => collapsed && setPeek(true)}
                     onMouseLeave={() => setPeek(false)}
-                    className={cx('trac-sidebar relative z-30 flex h-full flex-col text-white transition-[width] duration-200', wide ? 'w-[216px]' : 'w-16', peek && 'shadow-lift')}
+                    className={cx('trac-sidebar relative flex h-full flex-col text-white transition-[width] duration-200', wide ? 'w-[216px]' : 'w-16', peek && 'shadow-lift')}
                 >
                     <SidebarBody wide={wide} onToggle={toggle} onNewProject={openNewProject} />
                 </div>
