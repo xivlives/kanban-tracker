@@ -104,6 +104,7 @@ class TeamInvitationController extends Controller
                 'email' => $invitation->email,
                 'role' => $invitation->role,
                 'team_name' => $invitation->team->name,
+                'inviter_name' => $invitation->inviter?->name,
                 'expires_at' => $invitation->expires_at?->toDateTimeString(),
             ],
             'hasAccount' => User::where('email', $invitation->email)->exists(),

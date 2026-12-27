@@ -1,66 +1,78 @@
-import SidebarLayout from "@/Layouts/SidebarLayout";
-import { Link } from "@inertiajs/react";
-import {
-    LayoutDashboard, GanttChartSquare, KanbanSquare, Inbox,
-    CalendarDays, List as ListIcon, Target,
-} from "lucide-react";
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { CalendarDays, ChartGantt, ChevronDown, Inbox, LayoutDashboard, List, Plus, SquareKanban, Target } from 'lucide-react';
+import SidebarLayout from '@/Layouts/SidebarLayout';
+import useTaskDialogs from '@/Components/useTaskDialogs';
+import { Avatars, Button, cx, Tile, Tools } from '@/Components/ui';
+import { projectColor } from '@/lib/tasks';
+
+const TABS = [
+    { id: 'summary', label: 'Summary', icon: LayoutDashboard, route: 'projects.summary' },
+    { id: 'timeline', label: 'Timeline', icon: ChartGantt, route: 'projects.timeline' },
+    { id: 'board', label: 'Board', icon: SquareKanban, route: 'projects.show' },
+    { id: 'backlog', label: 'Backlog', icon: Inbox, route: 'projects.backlog' },
+    { id: 'calendar', label: 'Calendar', icon: CalendarDays, route: 'projects.calendar' },
+    { id: 'list', label: 'List', icon: List, route: 'projects.list' },
+    { id: 'goals', label: 'Goals', icon: Target, route: 'projects.goals' },
+];
+
+/** On phones the seven tabs become one picker. */
+function ViewPicker({ tab, project }) {
+    const Icon = TABS.find((t) => t.id === tab).icon;
+    return (
+        <span className="btn btn-stroke relative h-11 font-medium focus-within:ring-[3px] focus-within:ring-trac-100">
+            <Icon size={17} strokeWidth={1.8} aria-hidden />{TABS.find((t) => t.id === tab).label}<ChevronDown size={15} strokeWidth={1.8} aria-hidden />
+            <select
+                aria-label="Project view" value={tab}
+                onChange={(e) => router.visit(route(TABS.find((t) => t.id === e.target.value).route, project.id))}
+                className="absolute inset-0 h-full w-full appearance-none border-0 bg-none p-0 text-base text-ink opacity-0"
+            >
+                {TABS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+        </span>
+    );
+}
 
 /**
- * Wraps a single-project view: SidebarLayout (global nav) + the project header
- * (project name + tab bar of views). `tab` is the active view key; `actions`
- * renders on the right of the title row.
+ * Header, tabs and task dialogs around every project view.
+ * `tools` are the search and filters ({ search, onSearch, filters }); `children` receives { create, open }.
  */
-export default function ProjectLayout({ project, tab = "board", actions = null, children }) {
-    const tabs = [
-        { key: "summary", name: "Summary", icon: LayoutDashboard, href: route("projects.summary", project.id) },
-        { key: "timeline", name: "Timeline", icon: GanttChartSquare, href: route("projects.timeline", project.id) },
-        { key: "board", name: "Board", icon: KanbanSquare, href: route("projects.show", project.id) },
-        { key: "backlog", name: "Backlog", icon: Inbox, href: route("projects.backlog", project.id) },
-        { key: "calendar", name: "Calendar", icon: CalendarDays, href: route("projects.calendar", project.id) },
-        { key: "list", name: "List", icon: ListIcon, href: route("projects.list", project.id) },
-        { key: "goals", name: "Goals", icon: Target, href: route("projects.goals", project.id) },
-    ];
+export default function ProjectLayout({ tab, tools, bodyClass, children }) {
+    const { project, users = [], labels = [] } = usePage().props;
+    const { create, open, dialogs } = useTaskDialogs({ project, users, labels });
+    const label = TABS.find((t) => t.id === tab).label;
+    const { tasks_count: total = 0, done_tasks_count: done = 0 } = project;
 
     const header = (
-        <div>
-            {/* Identity + actions */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <span
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-white"
-                        style={{ background: "var(--trac-primary)" }}
-                    >
-                        {project.name?.charAt(0)?.toUpperCase()}
-                    </span>
-                    <h1 className="text-xl font-bold text-gray-900">{project.name}</h1>
+        <header className="flex-none border-b border-line px-8 pt-4 max-lg:sr-only">
+            <div className="flex flex-wrap items-center gap-3">
+                <Tile name={project.name} color={projectColor(project.id)} />
+                <div className="min-w-0 flex-1 basis-60">
+                    <h1 className="truncate text-xl font-semibold leading-[26px] tracking-tight">{project.name}</h1>
+                    <p className="text-sm text-sub">{total ? `${done} of ${total} tasks done` : 'No tasks yet'}</p>
                 </div>
-                {actions}
+                <span className="mr-1 max-lg:hidden"><Avatars people={users} size={32} /></span>
+                <span className="max-lg:hidden"><Button icon={Plus} onClick={() => create()}>Create task</Button></span>
             </div>
-
-            {/* Tab bar — sits on the header's bottom border */}
-            <nav className="-mb-4 mt-4 flex gap-1 overflow-x-auto">
-                {tabs.map((t) => {
-                    const active = t.key === tab;
-                    const Icon = t.icon;
-                    return (
-                        <Link
-                            key={t.key}
-                            href={t.href}
-                            className="flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors"
-                            style={
-                                active
-                                    ? { borderColor: "var(--trac-primary)", color: "var(--trac-primary-800)" }
-                                    : { borderColor: "transparent", color: "#6b7280" }
-                            }
-                        >
-                            <Icon size={15} strokeWidth={active ? 2.2 : 1.8} />
-                            {t.name}
-                        </Link>
-                    );
-                })}
+            <nav aria-label="Project views" className="scrollbar-none mt-2.5 flex gap-6 overflow-x-auto max-lg:hidden">
+                {TABS.map(({ id, label: name, icon: Icon, route: to }) => (
+                    <Link
+                        key={id} href={route(to, project.id)} aria-current={id === tab ? 'page' : undefined}
+                        className={cx('inline-flex h-11 items-center gap-1.5 whitespace-nowrap text-sm font-medium -outline-offset-2', id === tab ? 'text-ink shadow-[inset_0_-2px_0_var(--trac-primary)]' : 'text-sub hover:text-ink')}
+                    >
+                        <Icon size={17} strokeWidth={1.8} aria-hidden className={id === tab ? 'text-trac-800' : undefined} />{name}
+                    </Link>
+                ))}
             </nav>
-        </div>
+        </header>
     );
 
-    return <SidebarLayout header={header}>{children}</SidebarLayout>;
+    return (
+        <SidebarLayout title={project.name} header={header} bodyClass={cx('gap-4 lg:!pt-4', bodyClass)} fab={{ label: 'Create task', onClick: () => create() }}>
+            <Head title={`${project.name}: ${label}`} />
+            <div className="lg:hidden"><Tools lead={<ViewPicker tab={tab} project={project} />} {...tools} /></div>
+            {tools && <div className="max-lg:hidden"><Tools {...tools} /></div>}
+            {typeof children === 'function' ? children({ create, open }) : children}
+            {dialogs}
+        </SidebarLayout>
+    );
 }

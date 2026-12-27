@@ -22,8 +22,8 @@ class IntegrationController extends Controller
             ->map(fn ($t) => [
                 'id' => $t->id,
                 'name' => $t->name,
-                'last_used_at' => optional($t->last_used_at)->diffForHumans(),
-                'created_at' => optional($t->created_at)->toDayDateString(),
+                'last_used_at' => $t->last_used_at?->toIso8601String(),
+                'created_at' => $t->created_at?->toIso8601String(),
             ]);
 
         return Inertia::render('Integration/Index', [

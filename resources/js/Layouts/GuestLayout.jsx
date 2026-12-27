@@ -1,88 +1,35 @@
-import { Link } from "@inertiajs/react";
-import TracLogo from "@/Components/TracLogo";
+import { Link } from '@inertiajs/react';
+import { ArrowDown } from 'lucide-react';
+import TracLogo from '@/Components/TracLogo';
+import { TaskCard } from '@/Components/TaskCard';
+import ToastManager from '@/Components/ToastManager';
 
-const FEATURES = [
-    { title: "Kanban boards", body: "Drag tasks from Pending to Done.", dot: "var(--trac-primary)" },
-    { title: "Action items from meetings", body: "Synced straight from Meenits.", dot: "var(--trac-accent)" },
-    { title: "Progress & reports", body: "See what's moving at a glance.", dot: "var(--trac-orange)" },
-];
-
-function Wordmark({ light }) {
+/** Sign-in and sign-up: what Trac does on one side, the form on the other. */
+export default function GuestLayout({ title, text, children }) {
     return (
-        <Link href="/" className="inline-flex items-center gap-2">
-            <span style={{ color: light ? "#fff" : "var(--trac-primary)" }}>
-                <TracLogo size={32} />
-            </span>
-            <span
-                className="text-xl font-bold tracking-tight"
-                style={{ color: light ? "#fff" : "var(--trac-ink)" }}
-            >
-                MeenitsTrac
-            </span>
-        </Link>
-    );
-}
-
-export default function GuestLayout({ children }) {
-    return (
-        <div className="auth-split">
-            {/* LEFT — brand panel (md+) */}
-            <aside className="auth-split-brand trac-brand-gradient relative w-[44%] flex-col justify-between overflow-hidden p-10 text-white">
-                <div
-                    aria-hidden
-                    className="pointer-events-none absolute -left-16 -top-16 h-72 w-72 rounded-full opacity-30 blur-2xl"
-                    style={{ background: "radial-gradient(circle, var(--trac-primary), transparent 70%)" }}
-                />
-                <div
-                    aria-hidden
-                    className="pointer-events-none absolute -bottom-20 right-0 h-80 w-80 rounded-full opacity-20 blur-3xl"
-                    style={{ background: "radial-gradient(circle, var(--trac-accent), transparent 70%)" }}
-                />
-
-                <div className="relative z-10">
-                    <Wordmark light />
+        <div className="flex min-h-dvh flex-col bg-white text-ink lg:flex-row">
+            <aside className="trac-sidebar flex min-w-0 flex-col justify-between gap-12 px-12 py-10 text-white max-lg:h-[60px] max-lg:flex-none max-lg:justify-center max-lg:px-5 max-lg:py-0 lg:flex-1">
+                <Link href="/" className="inline-flex items-center gap-2 self-start text-lg font-bold tracking-tight"><TracLogo size={28} />MeenitsTrac</Link>
+                <div inert aria-hidden="true" className="flex max-w-[400px] flex-col gap-3 max-lg:hidden">
+                    <p className="rounded-[14px] rounded-bl bg-white/10 px-4 py-3.5 text-[15px] leading-[22px]">“Kemi, please send the revised quote by Friday.”</p>
+                    <ArrowDown size={20} strokeWidth={2.2} className="self-center text-trac-lime" />
+                    <div className="text-ink"><TaskCard task={{ title: 'Send the revised quote', task_key: 'WEB-13', status: 'pending', source_app: 'MeenitsApp', assigned_user: { name: 'Kemi' } }} /></div>
                 </div>
-
-                <div className="relative z-10 max-w-sm">
-                    <h2 className="text-3xl font-extrabold leading-tight">
-                        Track every task.<br />Close every loop.
-                    </h2>
-                    <p className="mt-3 text-sm text-white/75">
-                        The kanban tracker that turns your meeting action items into done work.
-                    </p>
-
-                    <ul className="mt-8 space-y-4">
-                        {FEATURES.map((f) => (
-                            <li key={f.title} className="flex items-start gap-3">
-                                <span
-                                    className="mt-1.5 h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                                    style={{ background: f.dot }}
-                                />
-                                <span>
-                                    <span className="block text-sm font-semibold">{f.title}</span>
-                                    <span className="block text-sm text-white/70">{f.body}</span>
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+                <div className="max-lg:hidden">
+                    <p className="text-4xl font-semibold leading-[42px] tracking-tight">Track every task.<br />Close every loop.</p>
+                    <p className="mt-3 max-w-[400px] text-pretty text-base text-white/[.82]">Action items from your meetings become work your team can see and finish.</p>
                 </div>
-
-                <p className="relative z-10 text-xs text-white/55">Part of the Meenits suite.</p>
             </aside>
-
-            {/* MOBILE — brand strip */}
-            <header className="auth-split-strip trac-brand-gradient flex items-center justify-between px-6 py-5 text-white">
-                <Wordmark light />
-            </header>
-
-            {/* RIGHT — form */}
-            <main className="flex flex-1 items-center justify-center bg-gray-50 px-6 py-10">
-                <div className="w-full max-w-md">
-                    <div className="overflow-hidden rounded-2xl bg-white px-7 py-8 shadow-sm ring-1 ring-gray-100">
-                        {children}
+            <main className="flex min-w-0 flex-1 justify-center px-6 py-10 max-lg:px-5 max-lg:pt-9 lg:flex-[1.3] lg:items-center">
+                <div className="w-full max-w-[400px]">
+                    <div className="mb-7">
+                        <h1 className="text-[28px] font-semibold leading-9 tracking-tight">{title}</h1>
+                        <p className="mt-1.5 text-pretty text-base text-sub">{text}</p>
                     </div>
+                    {children}
                 </div>
             </main>
+            <ToastManager />
         </div>
     );
 }

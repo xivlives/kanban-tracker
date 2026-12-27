@@ -1,110 +1,83 @@
-import { Head } from "@inertiajs/react";
-import ProjectLayout from "@/Layouts/ProjectLayout";
-import { StatusBadge, TaskKey, Assignee, STATUS } from "@/Components/TaskMeta";
+import { Flag, LayoutDashboard } from 'lucide-react';
+import { Avatar, Button, EmptyState, Panel, Progress, StatusBadge, StatusDot } from '@/Components/ui';
+import { TaskTitle } from '@/Components/TaskTable';
+import ProjectLayout from '@/Layouts/ProjectLayout';
+import { PRIORITIES, STATUSES } from '@/lib/tasks';
 
-function StatCard({ label, value, accent }) {
+function Line({ label, value, max, color }) {
     return (
-        <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
-            <div className="text-2xl font-bold" style={{ color: accent }}>{value}</div>
-            <div className="mt-1 text-xs font-medium uppercase tracking-wide text-gray-400">{label}</div>
-        </div>
+        <li className="grid h-9 grid-cols-[minmax(0,120px)_minmax(0,1fr)_28px] items-center gap-3 text-sm">
+            <span className="flex min-w-0 items-center gap-2">{label}</span>
+            <span aria-hidden="true" className="h-2 rounded-full bg-hair">
+                <span className="block h-2 rounded-full" style={{ width: `${max ? (100 * value) / max : 0}%`, background: color }} />
+            </span>
+            <span className="text-right font-semibold tabular-nums">{value}</span>
+        </li>
     );
 }
 
-function Breakdown({ title, data, colorFor }) {
-    const entries = Object.entries(data || {});
-    const total = entries.reduce((s, [, v]) => s + v, 0) || 1;
+export default function Summary({ stats, byStatus, byPriority, byAssignee, recent, late = 0 }) {
+    const priorityMax = Math.max(1, ...Object.values(byPriority));
+    const people = Object.entries(byAssignee).sort((a, b) => b[1] - a[1]);
+    const peopleMax = Math.max(1, ...people.map(([, n]) => n));
+
     return (
-        <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
-            <h3 className="mb-3 text-sm font-bold text-gray-900">{title}</h3>
-            {entries.length === 0 ? (
-                <p className="text-sm text-gray-400">No data.</p>
+        <ProjectLayout tab="summary">
+            {({ create, open }) => (!stats.total ? (
+                <EmptyState icon={LayoutDashboard} title="No tasks yet" text="Add the first task and this page will show how the project is going.">
+                    <Button onClick={() => create()}>Create task</Button>
+                </EmptyState>
             ) : (
-                <div className="space-y-2.5">
-                    {entries.map(([k, v]) => (
-                        <div key={k}>
-                            <div className="mb-1 flex items-center justify-between text-xs">
-                                <span className="capitalize text-gray-600">{STATUS[k]?.label || k}</span>
-                                <span className="font-semibold text-gray-500">{v}</span>
+                <>
+                    <section aria-label="Progress" className="panel flex-none overflow-hidden">
+                        <div className="flex flex-col gap-3.5 p-5">
+                            <div className="flex items-end gap-3">
+                                <span className="text-4xl font-semibold leading-10 tracking-tight tabular-nums">{stats.progress}%</span>
+                                <span className="flex-1 text-sm leading-[26px] text-sub">{stats.done} of {stats.total} tasks done</span>
+                                {late > 0 && <span className="text-sm font-medium leading-[26px] text-late">{late === 1 ? '1 task is late' : `${late} tasks are late`}</span>}
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-                                <div className="h-1.5 rounded-full" style={{ width: `${(v / total) * 100}%`, background: colorFor(k) }} />
-                            </div>
+                            <Progress counts={byStatus} height={10} />
                         </div>
-                    ))}
-                </div>
-            )}
-        </div>
-    );
-}
-
-export default function Summary({ project, stats, byStatus, byPriority, byAssignee, recent = [] }) {
-    const statusColor = (k) => STATUS[k]?.color || "var(--trac-primary)";
-    const priorityColor = (k) => ({ urgent: "var(--trac-danger)", high: "var(--trac-orange)", medium: "#9ca3af", low: "#cbd5e1" }[k] || "#9ca3af");
-
-    return (
-        <ProjectLayout project={project} tab="summary" title="Summary">
-            <Head title={`${project.name} — Summary`} />
-
-            {/* progress banner */}
-            <div className="mb-6 rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
-                <div className="mb-2 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-gray-900">Overall progress</h3>
-                    <span className="text-sm font-bold" style={{ color: "var(--trac-success)" }}>{stats.progress}%</span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
-                    <div className="h-2.5 rounded-full" style={{ width: `${stats.progress}%`, background: "linear-gradient(90deg, var(--trac-primary), var(--trac-accent))" }} />
-                </div>
-            </div>
-
-            <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-5">
-                <StatCard label="Total" value={stats.total} accent="var(--trac-ink)" />
-                <StatCard label="To Do" value={stats.todo} accent="var(--trac-orange)" />
-                <StatCard label="In Progress" value={stats.in_progress} accent="var(--trac-primary)" />
-                <StatCard label="In Review" value={stats.in_review} accent="var(--trac-accent)" />
-                <StatCard label="Done" value={stats.done} accent="var(--trac-success)" />
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <Breakdown title="By status" data={byStatus} colorFor={statusColor} />
-                <Breakdown title="By priority" data={byPriority} colorFor={priorityColor} />
-                <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
-                    <h3 className="mb-3 text-sm font-bold text-gray-900">By assignee</h3>
-                    {Object.keys(byAssignee || {}).length === 0 ? (
-                        <p className="text-sm text-gray-400">No data.</p>
-                    ) : (
-                        <ul className="space-y-2 text-sm">
-                            {Object.entries(byAssignee).map(([name, count]) => (
-                                <li key={name} className="flex items-center justify-between">
-                                    <span className="text-gray-600">{name}</span>
-                                    <span className="font-semibold text-gray-500">{count}</span>
+                        <dl className="grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4">
+                            {STATUSES.map((s) => (
+                                <div key={s.id} className="flex flex-col gap-0.5 bg-white px-5 py-3.5">
+                                    <dt className="flex items-center gap-2 text-[13px] text-sub"><StatusDot status={s.id} />{s.label}</dt>
+                                    <dd className="text-2xl font-semibold leading-[30px] tabular-nums">{byStatus[s.id] ?? 0}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
+                    <div className="grid flex-none gap-4 md:grid-cols-2">
+                        <Panel title="Priority">
+                            <ul>
+                                {PRIORITIES.map((p) => (
+                                    <Line key={p.id} value={byPriority[p.id] ?? 0} max={priorityMax} color={p.color} label={<><Flag size={14} strokeWidth={2.4} color={p.color} aria-hidden />{p.label}</>} />
+                                ))}
+                            </ul>
+                        </Panel>
+                        <Panel title="Assignee">
+                            <ul>
+                                {people.map(([name, n]) => (
+                                    <Line key={name} value={n} max={peopleMax} color="var(--trac-primary)" label={<>{name !== 'Unassigned' && <Avatar name={name} />}<span className="truncate">{name}</span></>} />
+                                ))}
+                            </ul>
+                        </Panel>
+                    </div>
+                    <Panel title="Recent activity" side="Last updated first" flush className="flex-none">
+                        <ul>
+                            {recent.map((t) => (
+                                <li key={t.id} className="flex min-h-12 items-center gap-3 border-t border-hair px-5 text-sm">
+                                    <span className="w-14 flex-none text-[13px] font-medium text-sub">{t.task_key}</span>
+                                    <span className="min-w-0 flex-1"><TaskTitle task={t} onOpen={open} /></span>
+                                    <span className="max-sm:hidden"><StatusBadge status={t.status} /></span>
+                                    <span className="sm:hidden"><StatusDot status={t.status} /></span>
+                                    <span className="w-6 flex-none">{t.assigned_user && <Avatar name={t.assigned_user.name} />}</span>
                                 </li>
                             ))}
                         </ul>
-                    )}
-                </div>
-            </div>
-
-            {/* recent activity */}
-            <div className="mt-6 rounded-xl bg-white shadow-sm ring-1 ring-gray-100">
-                <div className="border-b border-gray-100 px-5 py-3">
-                    <h3 className="text-sm font-bold text-gray-900">Recent activity</h3>
-                </div>
-                {recent.length === 0 ? (
-                    <p className="px-5 py-8 text-center text-sm text-gray-400">No activity yet.</p>
-                ) : (
-                    <ul className="divide-y divide-gray-50">
-                        {recent.map((t) => (
-                            <li key={t.id} className="flex items-center gap-3 px-5 py-3">
-                                <TaskKey value={t.task_key} />
-                                <span className="flex-1 truncate font-medium text-gray-900">{t.title}</span>
-                                <StatusBadge status={t.status} />
-                                <Assignee user={t.assigned_user} />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
+                    </Panel>
+                </>
+            ))}
         </ProjectLayout>
     );
 }

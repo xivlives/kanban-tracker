@@ -1,33 +1,19 @@
-import { Head, Link } from '@inertiajs/react';
-import TracLogo from '@/Components/TracLogo';
+import { Head } from '@inertiajs/react';
+import { CircleCheck, Clock } from 'lucide-react';
+import InviteCard from '@/Components/InviteCard';
+import { Button } from '@/Components/ui';
 
 export default function InvitationInvalid({ reason }) {
+    const accepted = reason === 'accepted';
     return (
-        <>
-            <Head title="Invitation Invalid" />
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[var(--trac-primary-950)] to-[#0f1922] p-4">
-                <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl text-center">
-                    <div className="mb-6 flex justify-center">
-                        <TracLogo />
-                    </div>
-
-                    <h1 className="text-xl font-bold text-gray-900 mb-2">
-                        {reason === 'expired' ? 'Invitation Expired' : 'Already Accepted'}
-                    </h1>
-                    <p className="text-sm text-gray-500 mb-6">
-                        {reason === 'expired'
-                            ? 'This invitation has expired. Please ask the team admin to send a new one.'
-                            : 'This invitation has already been accepted.'}
-                    </p>
-
-                    <Link
-                        href={route('login')}
-                        className="trac-btn-primary inline-flex w-full justify-center rounded-lg px-4 py-3 text-sm font-bold"
-                    >
-                        Go to Login
-                    </Link>
-                </div>
-            </div>
-        </>
+        <InviteCard
+            icon={accepted ? CircleCheck : Clock}
+            tone={accepted ? ['oklch(95% 0.05 150)', 'oklch(41% 0.1 150)'] : ['oklch(95% 0.045 65)', 'oklch(45% 0.12 55)']}
+            title={accepted ? 'You have already joined' : 'This invitation has expired'}
+            text={accepted ? 'This invitation was accepted. Log in to open the workspace.' : 'Ask the person who invited you to send a new one.'}
+        >
+            <Head title={accepted ? 'Already joined' : 'Invitation expired'} />
+            <Button kind="stroke" size="touch" className="w-full" href={route('login')}>Go to log in</Button>
+        </InviteCard>
     );
 }

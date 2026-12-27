@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -45,11 +46,14 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $request->validate([
-            'password' => ['required', 'current_password'],
-        ]);
-
         $user = $request->user();
+
+        // Trac accounts sign in through Meenits and have no password here,
+        // so typing the account's email is the confirmation.
+        $request->validate(['email' => ['required', 'string']]);
+        if (mb_strtolower(trim($request->input('email'))) !== mb_strtolower($user->email)) {
+            throw ValidationException::withMessages(['email' => 'That is not the email of this account.']);
+        }
 
         Auth::logout();
 

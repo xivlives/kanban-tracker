@@ -1,43 +1,32 @@
-import { Head } from "@inertiajs/react";
-import ProjectLayout from "@/Layouts/ProjectLayout";
-import { StatusBadge, PriorityFlag, TaskKey, Assignee } from "@/Components/TaskMeta";
+import { useState } from 'react';
+import { List as ListIcon, SearchX } from 'lucide-react';
+import { Button, EmptyState } from '@/Components/ui';
+import { TaskTable, useTaskFilters } from '@/Components/TaskTable';
+import ProjectLayout from '@/Layouts/ProjectLayout';
+import { matchesTask } from '@/lib/tasks';
 
-export default function List({ project, tasks = [] }) {
+const PAGE = 25;
+const COLUMNS = { key: 9, title: 38, status: 14, priority: 12, assignee: 14, due: 13 };
+
+export default function List({ tasks, users = [], labels = [] }) {
+    const { search, setSearch, query, clear, filters } = useTaskFilters(['status', 'priority', 'assignee'], { users, labels });
+    const [limit, setLimit] = useState(PAGE);
+    const found = tasks.filter((t) => matchesTask(t, query));
+    const left = found.length - limit;
+    const count = <span className="ml-auto text-sm text-sub" aria-live="polite">{found.length} {found.length === 1 ? 'task' : 'tasks'}</span>;
+
     return (
-        <ProjectLayout project={project} tab="list" title="List">
-            <Head title={`${project.name} — List`} />
-
-            <div className="overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-100">
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-400">
-                            <th className="px-4 py-3 font-semibold">Key</th>
-                            <th className="px-4 py-3 font-semibold">Summary</th>
-                            <th className="px-4 py-3 font-semibold">Status</th>
-                            <th className="px-4 py-3 font-semibold">Priority</th>
-                            <th className="px-4 py-3 font-semibold">Assignee</th>
-                            <th className="px-4 py-3 font-semibold">Due</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {tasks.length === 0 && (
-                            <tr><td colSpan={6} className="px-4 py-10 text-center text-gray-400">No tasks yet.</td></tr>
-                        )}
-                        {tasks.map((t) => (
-                            <tr key={t.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/60">
-                                <td className="px-4 py-3"><TaskKey value={t.task_key} /></td>
-                                <td className="px-4 py-3 font-medium text-gray-900">{t.title}</td>
-                                <td className="px-4 py-3"><StatusBadge status={t.status} /></td>
-                                <td className="px-4 py-3"><PriorityFlag priority={t.priority} /></td>
-                                <td className="px-4 py-3"><Assignee user={t.assigned_user} /></td>
-                                <td className="px-4 py-3 text-gray-500">
-                                    {t.due_date ? new Date(t.due_date).toLocaleDateString() : "—"}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+        <ProjectLayout tab="list" tools={{ search, onSearch: setSearch, filters, children: count }}>
+            {({ create, open }) => {
+                if (!tasks.length) return <EmptyState icon={ListIcon} title="No tasks yet" text="Every task in this project is listed here."><Button onClick={() => create()}>Create task</Button></EmptyState>;
+                if (!found.length) return <EmptyState icon={SearchX} title="No tasks found" text="Try fewer filters or a different search."><Button kind="stroke" onClick={clear}>Clear all</Button></EmptyState>;
+                return (
+                    <>
+                        <TaskTable tasks={found.slice(0, limit)} columns={COLUMNS} minWidth={820} caption="Tasks in this project" onOpen={open} />
+                        {left > 0 && <button type="button" onClick={() => setLimit(limit + PAGE)} className="h-9 self-center rounded-[10px] px-3.5 text-sm font-semibold text-trac-800 hover:bg-trac-50 max-sm:h-11">Show {Math.min(left, PAGE)} more</button>}
+                    </>
+                );
+            }}
         </ProjectLayout>
     );
 }

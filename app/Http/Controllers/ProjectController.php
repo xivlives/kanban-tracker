@@ -11,6 +11,24 @@ use Inertia\Response;
 
 class ProjectController extends Controller
 {
+    /**
+     * What the header, the filters and the task dialogs need on every project view.
+     *
+     * @return array<string, mixed>
+     */
+    private function shared(Project $project): array
+    {
+        $project->loadCount(['tasks', 'tasks as done_tasks_count' => fn ($query) => $query->where('status', 'done')]);
+
+        return [
+            // Without the relation, so the page is not sent the whole team record.
+            'project' => $project->withoutRelations(),
+            // Only people in the project's team can be given its tasks.
+            'users' => $project->team->users()->get(['users.id', 'users.name', 'users.email']),
+            'labels' => $project->tasks()->whereNotNull('label')->distinct()->pluck('label')->sort()->values(),
+        ];
+    }
+
     public function index(Request $request): Response
     {
         $team = $request->user()->currentTeam();
@@ -31,27 +49,14 @@ class ProjectController extends Controller
             ->get()
             ->groupBy('status');
 
-        // Assignee options are scoped to the project's team members.
-        $users = $project->team->users()->get(['users.id', 'users.name', 'users.email']);
-
-        // Collect all distinct labels used in this project for the filter dropdown
-        $labels = $project->tasks()
-            ->whereNotNull('label')
-            ->distinct()
-            ->pluck('label')
-            ->sort()
-            ->values();
-
         return Inertia::render('Projects/Show', [
-            'project' => $project,
+            ...$this->shared($project),
             'tasks' => [
                 'pending'     => $tasks->get('pending', collect())->values(),
                 'in-progress' => $tasks->get('in-progress', collect())->values(),
                 'in-review'   => $tasks->get('in-review', collect())->values(),
                 'done'        => $tasks->get('done', collect())->values(),
             ],
-            'users' => $users,
-            'labels' => $labels,
         ]);
     }
 
@@ -68,7 +73,7 @@ class ProjectController extends Controller
         $done = (int) ($byStatus['done'] ?? 0);
 
         return Inertia::render('Projects/Summary', [
-            'project' => $project,
+            ...$this->shared($project),
             'stats' => [
                 'total' => $tasks->count(),
                 'done' => $done,
@@ -80,6 +85,7 @@ class ProjectController extends Controller
             'byStatus' => $byStatus,
             'byPriority' => $byPriority,
             'byAssignee' => $byAssignee,
+            'late' => $tasks->filter(fn ($t) => $t->status !== 'done' && $t->due_date?->lt(today()))->count(),
             'recent' => $tasks->sortByDesc('updated_at')->take(6)->values(),
         ]);
     }
@@ -92,7 +98,7 @@ class ProjectController extends Controller
         $tasks = $project->tasks()->with('assignedUser')->orderBy('due_date')->get();
 
         return Inertia::render('Projects/Timeline', [
-            'project' => $project,
+            ...$this->shared($project),
             'tasks' => $tasks,
         ]);
     }
@@ -110,24 +116,23 @@ class ProjectController extends Controller
             ->get();
 
         return Inertia::render('Projects/Backlog', [
-            'project' => $project,
+            ...$this->shared($project),
             'tasks' => $tasks,
         ]);
     }
 
-    /** Calendar/agenda: tasks that have a due date. */
+    /** Calendar: tasks by due date; tasks without one are listed beside the month. */
     public function calendar(Project $project): Response
     {
         abort_unless(auth()->user()->belongsToTeam($project->team), 403);
 
         $tasks = $project->tasks()
             ->with('assignedUser')
-            ->whereNotNull('due_date')
             ->orderBy('due_date')
             ->get();
 
         return Inertia::render('Projects/Calendar', [
-            'project' => $project,
+            ...$this->shared($project),
             'tasks' => $tasks,
         ]);
     }
@@ -144,7 +149,7 @@ class ProjectController extends Controller
             ->get();
 
         return Inertia::render('Projects/List', [
-            'project' => $project,
+            ...$this->shared($project),
             'tasks' => $tasks,
         ]);
     }
@@ -155,7 +160,7 @@ class ProjectController extends Controller
         abort_unless(auth()->user()->belongsToTeam($project->team), 403);
 
         return Inertia::render('Projects/Goals', [
-            'project' => $project,
+            ...$this->shared($project),
         ]);
     }
 
@@ -172,7 +177,7 @@ class ProjectController extends Controller
         ]));
 
         return redirect()->route('projects.show', $project)
-            ->with('success', 'Project created successfully.');
+            ->with('success', 'Project created');
     }
 
     public function update(Request $request, Project $project): RedirectResponse
@@ -186,7 +191,7 @@ class ProjectController extends Controller
 
         $project->update($validated);
 
-        return back()->with('success', 'Project updated successfully.');
+        return back()->with('success', 'Project updated');
     }
 
     public function destroy(Project $project): RedirectResponse
@@ -196,6 +201,6 @@ class ProjectController extends Controller
         $project->delete();
 
         return redirect()->route('dashboard')
-            ->with('success', 'Project deleted successfully.');
+            ->with('success', 'Project deleted');
     }
 }

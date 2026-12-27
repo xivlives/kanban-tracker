@@ -38,6 +38,11 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            // One-time messages shown as toasts.
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+            ],
             // Active team + the user's teams, for the sidebar team switcher.
             'currentTeam' => $currentTeam ? [
                 'id' => $currentTeam->id,

@@ -29,142 +29,81 @@ html {
     --trac-ink: oklch(22.00% 0.0300 222.0);       /* deep cyan-ink text */
 }
 
-/* Brand gradient used by the auth split panel */
+/* Deep teal used behind the landing hero, the auth panel and dark panels */
 .trac-brand-gradient {
     background: linear-gradient(150deg,
         var(--trac-primary-950) 0%,
         var(--trac-primary-800) 55%,
         var(--trac-primary-600) 130%);
 }
+/* Sidebar: one calm teal, only a slight shift from top to bottom */
+.trac-sidebar { background: linear-gradient(180deg, oklch(31% 0.062 222) 0%, oklch(35% 0.07 221) 100%); }
 
-/* ============================================================
-   Primary action color helpers
-   ============================================================ */
-.trac-bg-primary { background-color: var(--trac-primary); }
-.trac-text-primary { color: var(--trac-primary); }
-.trac-text-accent { color: var(--trac-accent); }
-
-/* Brand-coloured primary button */
-.trac-btn-primary {
-    background-color: var(--trac-primary);
-    color: #fff;
-    transition: background-color .15s ease-in-out, transform .1s;
-}
-.trac-btn-primary:hover { background-color: var(--trac-primary-600); }
-.trac-btn-primary:active { background-color: var(--trac-primary-800); transform: scale(0.98); }
-.trac-btn-primary:focus { outline: none; box-shadow: 0 0 0 3px oklch(70.83% 0.1126 219.7 / 0.4); }
-
-/* Danger button */
-.trac-btn-danger {
-    background-color: var(--trac-danger);
-    color: #fff;
-    transition: background-color .15s ease-in-out;
-}
-.trac-btn-danger:hover { opacity: 0.9; }
-
-/* ============================================================
-   Task Card
-   ============================================================ */
-.trac-card {
-    background: #fff;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid oklch(92% 0 0);
-    transition: box-shadow 0.2s, border-color 0.2s, transform 0.15s;
-    cursor: grab;
-}
-.trac-card:hover {
-    box-shadow: 0 2px 8px oklch(0% 0 0 / 0.08);
-    border-color: oklch(85% 0 0);
-}
-.trac-card.is-dragging {
-    box-shadow: 0 8px 24px oklch(0% 0 0 / 0.15);
-    transform: scale(1.02);
-    border-color: var(--trac-primary);
+@layer base {
+    button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+        outline: 2px solid var(--trac-primary);
+        outline-offset: 2px;
+    }
 }
 
-/* ============================================================
-   Column Header
-   ============================================================ */
-.trac-column-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: oklch(50% 0 0);
-}
-.trac-column-header .count {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: oklch(60% 0 0);
-}
+/* Corner rule: outer radius = inner radius + the gap between them
+   (card 12, 8 gap, board column 20, 8 gap, landing window 28). */
+@layer components {
+    .btn {
+        @apply inline-flex h-10 flex-none items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border px-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+    }
+    .btn-lg { @apply h-12 px-5 text-base; }
+    .btn-touch { @apply h-11 text-[15px]; }
+    .btn-primary {
+        background: var(--trac-primary); color: var(--trac-primary-950); border-color: oklch(64% 0.115 220);
+        box-shadow: 0 1px 2px 0 rgba(14,18,27,.18), inset 0 1px 0 rgba(255,255,255,.28);
+    }
+    .btn-primary:hover:not(:disabled) { background: oklch(74% 0.108 219.7); }
+    .btn-primary:active:not(:disabled) { background: oklch(66% 0.113 219.7); }
+    .btn-stroke { @apply border-line bg-white text-ink shadow-xs; }
+    .btn-stroke:hover:not(:disabled) { @apply bg-weak; }
+    .btn-lime { background: var(--trac-accent); border-color: var(--trac-accent); color: var(--trac-primary-950); box-shadow: 0 1px 2px 0 rgba(14,18,27,.24); }
+    .btn-lime:hover:not(:disabled) { background: oklch(96% 0.16 121.5); }
+    .btn-glass { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.28); color: #fff; }
+    .btn-glass:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+    .btn-danger { @apply bg-white text-late shadow-xs; border-color: oklch(86% 0.07 25); }
+    .btn-danger:hover:not(:disabled) { background: oklch(97% 0.015 25); }
+    .btn-delete { background: oklch(52% 0.19 27); border-color: oklch(47% 0.18 27); color: #fff; }
+    .btn-delete:hover:not(:disabled) { background: oklch(47% 0.18 27); }
 
-/* ============================================================
-   Avatar
-   ============================================================ */
-.trac-avatar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    font-weight: 700;
-    font-size: 0.65rem;
-    text-transform: uppercase;
-    color: #fff;
-    flex-shrink: 0;
-}
-.trac-avatar-sm { width: 1.5rem; height: 1.5rem; }
-.trac-avatar-md { width: 2rem; height: 2rem; font-size: 0.7rem; }
+    .icon-btn { @apply inline-flex h-9 w-9 flex-none items-center justify-center rounded-[10px] text-sub transition-colors hover:bg-weak hover:text-ink; }
 
-/* ============================================================
-   Label Badge — auto-colored via data-label attribute
-   ============================================================ */
-.trac-label {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.25rem;
-    font-size: 0.65rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    line-height: 1.4;
+    .panel { @apply rounded-2xl border border-line bg-white shadow-xs; }
+
+    .field { @apply block h-10 w-full rounded-[10px] border border-line bg-white px-3 py-0 text-sm text-ink shadow-xs; }
+    .field::placeholder { color: #717784; }
+    .field:focus { border-color: var(--trac-primary); box-shadow: 0 0 0 3px var(--trac-primary-100); outline: none; }
+    .field[aria-invalid="true"] { border-color: var(--trac-danger); }
+    .field-touch { @apply h-11; }
+    textarea.field { @apply h-auto py-2.5; }
+    select.field {
+        @apply pr-9;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23525866' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-position: right 11px center; background-size: 16px; background-repeat: no-repeat;
+    }
+
+    .data-table { @apply w-full table-fixed border-separate border-spacing-0 text-left text-sm; }
+    .data-table thead th { @apply h-10 whitespace-nowrap border-b border-line bg-weak px-3 text-[13px] font-medium text-sub; }
+    .data-table tbody th { @apply h-[50px] border-b border-hair px-3 font-medium; }
+    .data-table tbody td { @apply h-[50px] border-b border-hair px-3; }
+    .data-table tbody tr:last-child > * { @apply border-b-0; }
+    .data-table tbody tr.is-link { @apply cursor-pointer; }
+    .data-table tbody tr.is-link:hover > * { background: #FBFCFD; }
 }
 
-/* Priority flag colors */
-.trac-priority-urgent { color: var(--trac-danger); }
-.trac-priority-high { color: var(--trac-orange); }
-.trac-priority-medium { color: oklch(60% 0 0); }
-.trac-priority-low { color: oklch(70% 0 0); }
-
-/* ============================================================
-   Scrollbar styling for columns
-   ============================================================ */
-.trac-scroll::-webkit-scrollbar { width: 4px; }
-.trac-scroll::-webkit-scrollbar-track { background: transparent; }
-.trac-scroll::-webkit-scrollbar-thumb {
-    background: oklch(80% 0 0);
-    border-radius: 2px;
-}
-.trac-scroll::-webkit-scrollbar-thumb:hover { background: oklch(65% 0 0); }
-
-/* ============================================================
-   Auth split (unchanged)
-   ============================================================ */
-.auth-split { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-.auth-split-brand { display: none; }
-@media (min-width: 768px) {
-    .auth-split { flex-direction: row; }
-    .auth-split-brand { display: flex; }
-    .auth-split-strip { display: none !important; }
+/* Phones: fields at 16px so iOS does not zoom in on focus */
+@media (max-width: 640px) {
+    .field, .field-search { font-size: 16px; }
 }
 
-/* Brand-tinted focus for Breeze inputs */
-.trac-input:focus {
-    border-color: var(--trac-primary) !important;
-    box-shadow: 0 0 0 1px var(--trac-primary) !important;
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }

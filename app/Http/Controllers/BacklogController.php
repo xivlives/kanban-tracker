@@ -39,6 +39,7 @@ class BacklogController extends Controller
             'tasks' => $tasks,
             'labels' => $labels,
             'projects' => $projects,
+            'users' => $team ? $team->users()->get(['users.id', 'users.name']) : collect(),
         ]);
     }
 }

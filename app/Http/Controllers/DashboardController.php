@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Support\Facades\Log;
 
 class DashboardController extends Controller
 {
@@ -34,6 +33,8 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'projects' => $projects,
             'myTasks' => $myTasks,
+            'users' => $team ? $team->users()->get(['users.id', 'users.name']) : collect(),
+            'labels' => \App\Models\Task::whereIn('project_id', $projectIds)->whereNotNull('label')->distinct()->pluck('label')->sort()->values(),
         ]);
     }
 }

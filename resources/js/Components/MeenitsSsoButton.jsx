@@ -1,21 +1,13 @@
+import { cx } from '@/Components/ui';
+
 /**
- * "Continue with Meenits" — kicks off the OAuth2 SSO handshake against MeenitsApp
- * (the identity provider). This is a full-page navigation that leaves the SPA, so
- * it's a plain <a>, not an Inertia <Link>. See SSO_PLAN.md (Stage C).
+ * "Continue with Meenits": starts the sign-in handshake against MeenitsApp, the
+ * identity provider. It leaves the app, so it is a plain link. See SSO_PLAN.md (Stage C).
  */
-export default function MeenitsSsoButton({ label = 'Continue with Meenits' }) {
+export default function MeenitsSsoButton({ label = 'Continue with Meenits', kind = 'stroke' }) {
     return (
-        <a
-            href={route('auth.meenits.redirect')}
-            className="trac-btn-primary inline-flex w-full items-center justify-center gap-2.5 rounded-md px-4 py-2.5 text-sm font-semibold transition duration-150 ease-in-out"
-        >
-            {/* Meenits "M" mark */}
-            <span
-                aria-hidden
-                className="flex h-5 w-5 items-center justify-center rounded-[5px] bg-white/20 text-[13px] font-extrabold leading-none"
-            >
-                M
-            </span>
+        <a href={route('auth.meenits.redirect')} className={cx('btn btn-touch w-full !gap-2.5', kind === 'primary' ? 'btn-primary' : 'btn-stroke')}>
+            {kind === 'stroke' && <span aria-hidden="true" className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[7px] bg-trac text-xs font-bold text-trac-950">M</span>}
             {label}
         </a>
     );

@@ -1,101 +1,45 @@
-import { Head, Link, router } from '@inertiajs/react';
-import TracLogo from '@/Components/TracLogo';
+import { useState } from 'react';
+import { Head, router } from '@inertiajs/react';
+import { MailCheck, UserRoundX } from 'lucide-react';
+import InviteCard from '@/Components/InviteCard';
+import { Button } from '@/Components/ui';
+import { longDay } from '@/lib/tasks';
+
+const Strong = ({ children }) => <strong className="font-semibold text-ink">{children}</strong>;
 
 export default function InvitationAccept({ invitation, hasAccount, isLoggedIn, currentUserEmail, emailVerified }) {
-    const emailMatch = isLoggedIn && currentUserEmail?.toLowerCase() === invitation.email.toLowerCase();
+    const [busy, setBusy] = useState(false);
+    const rightAccount = isLoggedIn && currentUserEmail?.toLowerCase() === invitation.email.toLowerCase();
+    const send = (name, ...params) => router.post(route(name, ...params), {}, { onStart: () => setBusy(true), onFinish: () => setBusy(false) });
+    const head = <Head title={`Join ${invitation.team_name}`} />;
 
-    const handleAccept = () => {
-        router.post(route('team.invitations.accept', invitation.token));
-    };
+    if (isLoggedIn && !rightAccount) {
+        return (
+            <InviteCard icon={UserRoundX} title="This invitation is for someone else" text={<>You are signed in as <Strong>{currentUserEmail}</Strong>. The invitation was sent to <Strong>{invitation.email}</Strong>.</>}>
+                {head}<Button kind="stroke" size="touch" className="w-full" disabled={busy} onClick={() => send('logout')}>Log out and switch account</Button>
+            </InviteCard>
+        );
+    }
+    if (rightAccount && !emailVerified) {
+        return (
+            <InviteCard icon={MailCheck} title="Verify your email first" text={<>Verify <Strong>{currentUserEmail}</Strong> in Meenits. Then log out, sign in again and reopen this invitation.</>}>
+                {head}<Button kind="stroke" size="touch" className="w-full" disabled={busy} onClick={() => send('logout')}>Log out</Button>
+            </InviteCard>
+        );
+    }
 
+    const role = invitation.role === 'admin' ? 'an admin' : `a ${invitation.role}`;
     return (
-        <>
-            <Head title={`Join ${invitation.team_name}`} />
-            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[var(--trac-primary-950)] to-[#0f1922] p-4">
-                <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl text-center">
-                    <div className="mb-6 flex justify-center">
-                        <TracLogo />
-                    </div>
-
-                    <h1 className="text-xl font-bold text-gray-900 mb-2">
-                        You've been invited!
-                    </h1>
-                    <p className="text-sm text-gray-500 mb-6">
-                        Join <strong className="text-gray-900">{invitation.team_name}</strong> as a
-                        <span className="mx-1 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold"
-                              style={{ backgroundColor: 'var(--trac-primary-100)', color: 'var(--trac-primary-800)' }}>
-                            {invitation.role}
-                        </span>
-                    </p>
-
-                    <div className="rounded-lg bg-gray-50 p-4 mb-6">
-                        <p className="text-xs text-gray-500">Invitation sent to</p>
-                        <p className="text-sm font-semibold text-gray-900">{invitation.email}</p>
-                    </div>
-
-                    {isLoggedIn && emailMatch && !emailVerified ? (
-                        /* Right address, but Meenits hasn't verified it yet */
-                        <div>
-                            <p className="text-sm text-[var(--trac-danger)] mb-4">
-                                Verify <strong>{currentUserEmail}</strong> in Meenits first. Then log out, sign in again and reopen this invitation.
-                            </p>
-                            <Link
-                                href={route('logout')}
-                                method="post"
-                                as="button"
-                                className="trac-btn-primary w-full rounded-lg px-4 py-3 text-sm font-bold"
-                            >
-                                Log out
-                            </Link>
-                        </div>
-                    ) : isLoggedIn && emailMatch ? (
-                        /* Logged in with matching email — accept directly */
-                        <button
-                            onClick={handleAccept}
-                            className="trac-btn-primary w-full rounded-lg px-4 py-3 text-sm font-bold"
-                        >
-                            Accept & Join Team
-                        </button>
-                    ) : isLoggedIn && !emailMatch ? (
-                        /* Logged in with wrong email */
-                        <div>
-                            <p className="text-sm text-[var(--trac-danger)] mb-4">
-                                You're logged in as <strong>{currentUserEmail}</strong>, but this invitation was sent to <strong>{invitation.email}</strong>.
-                            </p>
-                            <Link
-                                href={route('logout')}
-                                method="post"
-                                as="button"
-                                className="trac-btn-primary w-full rounded-lg px-4 py-3 text-sm font-bold"
-                            >
-                                Log out & switch account
-                            </Link>
-                        </div>
-                    ) : hasAccount ? (
-                        /* Has account, not logged in — go to login */
-                        <Link
-                            href={route('login', { invitation: invitation.token })}
-                            className="trac-btn-primary inline-flex w-full justify-center rounded-lg px-4 py-3 text-sm font-bold"
-                        >
-                            Log in to accept
-                        </Link>
-                    ) : (
-                        /* No account — go to register */
-                        <Link
-                            href={route('register', { invitation: invitation.token })}
-                            className="trac-btn-primary inline-flex w-full justify-center rounded-lg px-4 py-3 text-sm font-bold"
-                        >
-                            Create account & join
-                        </Link>
-                    )}
-
-                    {invitation.expires_at && (
-                        <p className="mt-4 text-xs text-gray-400">
-                            Expires {new Date(invitation.expires_at).toLocaleDateString()}
-                        </p>
-                    )}
-                </div>
-            </div>
-        </>
+        <InviteCard
+            person={invitation.inviter_name || invitation.team_name}
+            title={invitation.inviter_name ? `${invitation.inviter_name} invited you to ${invitation.team_name}` : `You are invited to ${invitation.team_name}`}
+            text={<>You will join as {role}. The invitation was sent to <Strong>{invitation.email}</Strong>.</>}
+            foot={invitation.expires_at && `Expires ${longDay(invitation.expires_at.slice(0, 10))}`}
+        >
+            {head}
+            {rightAccount
+                ? <Button size="touch" className="w-full" disabled={busy} onClick={() => send('team.invitations.accept', invitation.token)}>{busy ? 'Joining…' : 'Accept and join'}</Button>
+                : <Button size="touch" className="w-full" href={route(hasAccount ? 'login' : 'register', { invitation: invitation.token })}>{hasAccount ? 'Log in to accept' : 'Create an account to join'}</Button>}
+        </InviteCard>
     );
 }

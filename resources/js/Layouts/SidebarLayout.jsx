@@ -1,369 +1,224 @@
-import React, { useState, useEffect } from 'react';
-import { Link, usePage, router } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Dialog, DialogBackdrop, DialogPanel, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import {
-    Menu, LayoutDashboard, FolderKanban, BarChart3, Settings2,
-    LogOut, User, ListTodo, AlertCircle, Inbox, ChevronDown, Plus, Check, Building2, Users2,
-    ChevronsLeft, ChevronsRight,
+    ChartColumn, Check, ChevronDown, ChevronsUpDown, CircleDot, Ellipsis, FolderKanban, Inbox,
+    LayoutDashboard, LogOut, Menu as MenuIcon, PanelLeft, Plug, Plus, User, Users, X,
 } from 'lucide-react';
 import TracLogo from '@/Components/TracLogo';
-import Dropdown from '@/Components/Dropdown';
 import CreateProjectModal from '@/Components/CreateProjectModal';
 import ToastManager from '@/Components/ToastManager';
+import { Avatar, cx, Dot } from '@/Components/ui';
+import { projectColor } from '@/lib/tasks';
 
-export default function SidebarLayout({ header, children }) {
-    const page = usePage().props;
-    const { auth } = page;
-    const user = auth.user;
-    const projects = page.sidebarProjects ?? [];
-    const currentTeam = page.currentTeam ?? null;
-    const teams = page.teams ?? [];
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const [showCreateProject, setShowCreateProject] = useState(false);
-    const [boardsOpen, setBoardsOpen] = useState(route().current('projects.*'));
+const STORE = 'meenitstrac.sidebar';
+const readCollapsed = () => {
+    try { return window.localStorage.getItem(STORE) === 'collapsed'; } catch { return false; }
+};
 
-    // Desktop sidebar collapse — mirrors MeenitsApp's BaseDashboardLayout
-    // behaviour: persisted choice + a transient hover "peek" that reveals
-    // labels without reflowing the page (main content margin stays pinned
-    // to the collapsed width while peeking).
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-        if (typeof window === 'undefined') return false;
-        try {
-            return window.localStorage.getItem('meenitstrac.sidebar') === 'collapsed';
-        } catch {
-            return false;
-        }
-    });
-    const [sidebarPeek, setSidebarPeek] = useState(false);
-    const expanded = !sidebarCollapsed || sidebarPeek;
+const itemClass = (active, wide) => cx(
+    'flex w-full items-center gap-2.5 rounded-[10px] text-left text-sm font-medium transition-colors h-[38px] max-lg:h-11',
+    wide ? 'px-2.5' : 'justify-center',
+    active ? 'bg-white/[.14] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.1)]' : 'text-white/[.78] hover:bg-white/10 hover:text-white',
+);
 
-    const toggleSidebarCollapse = () => {
-        setSidebarCollapsed((prev) => {
-            const next = !prev;
-            try {
-                window.localStorage.setItem('meenitstrac.sidebar', next ? 'collapsed' : 'expanded');
-            } catch {
-                // localStorage unavailable (private mode, etc.) — collapse still works, just not persisted.
-            }
-            setSidebarPeek(false);
-            return next;
-        });
-    };
-
-    useEffect(() => {
-        if (!sidebarCollapsed) return undefined;
-        const handleMouseMove = (e) => {
-            if (e.clientX <= 14) setSidebarPeek(true);
-            else if (e.clientX > 280) setSidebarPeek(false);
-        };
-        window.addEventListener('mousemove', handleMouseMove);
-        return () => window.removeEventListener('mousemove', handleMouseMove);
-    }, [sidebarCollapsed]);
-
-    // Dashboard sits above the Boards dropdown; the rest below it.
-    const dashboardItem = { name: 'Dashboard', href: route('dashboard'), icon: LayoutDashboard, active: route().current('dashboard') };
-    const planningNav = [
-        { name: 'Backlog', href: route('backlog.index'), icon: Inbox, active: route().current('backlog.*') },
-        { name: 'Issues', href: route('issues.index'), icon: AlertCircle, active: route().current('issues.*') },
-        { name: 'Reports', href: route('reports.index'), icon: BarChart3, active: route().current('reports.*') },
-    ];
-
-    const settingsNav = [
-        { name: 'Members', href: route('team.members.index'), icon: Users2, active: route().current('team.members.*') },
-        { name: 'Integration', href: route('integration.index'), icon: Settings2, active: route().current('integration.*') },
-        { name: 'Profile', href: route('profile.edit'), icon: User, active: route().current('profile.*') },
-    ];
-
-    const NavSection = ({ title, items, expanded = true }) => (
-        <div className="mb-4">
-            {expanded && (
-                <div className="px-3 mb-2">
-                    <span className="text-[0.6rem] font-bold uppercase tracking-[0.12em] text-white/40 whitespace-nowrap">
-                        {title}
-                    </span>
-                </div>
-            )}
-            <nav className="space-y-0.5">
-                {items.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                        <Link
-                            key={item.name}
-                            href={item.href}
-                            onClick={() => setMobileMenuOpen(false)}
-                            title={expanded ? undefined : item.name}
-                            className={`group flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${expanded ? '' : 'justify-center px-2'} ${item.active
-                                ? 'bg-white/15 text-white'
-                                : 'text-white/70 hover:bg-white/10 hover:text-white'
-                                }`}
-                        >
-                            <Icon
-                                className={`h-[18px] w-[18px] flex-shrink-0 ${expanded ? 'mr-3' : ''} ${item.active ? 'text-[var(--trac-accent)]' : 'text-white/50 group-hover:text-white/70'
-                                    }`}
-                                strokeWidth={item.active ? 2.2 : 1.8}
-                            />
-                            {expanded && <span className="whitespace-nowrap">{item.name}</span>}
-                        </Link>
-                    );
-                })}
-            </nav>
-        </div>
+function NavItem({ icon: Icon, name, href, active, wide }) {
+    return (
+        <Link href={href} title={wide ? undefined : name} aria-label={wide ? undefined : name} aria-current={active ? 'page' : undefined} className={itemClass(active, wide)}>
+            <Icon size={18} strokeWidth={active ? 2 : 1.8} aria-hidden className={cx('flex-none', active && 'text-trac-lime')} />
+            {wide && <span className="truncate">{name}</span>}
+        </Link>
     );
+}
 
-    const itemClass = (active, expanded = true) =>
-        `group flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${expanded ? '' : 'justify-center px-2'} ${active
-            ? 'bg-white/15 text-white'
-            : 'text-white/70 hover:bg-white/10 hover:text-white'}`;
+const Group = ({ children, wide }) => wide
+    ? <span className="mb-1.5 px-2.5 text-xs font-medium text-white/[.66]">{children}</span>
+    : <span className="sr-only">{children}</span>;
 
-    const NavItem = ({ item, expanded = true }) => {
-        const Icon = item.icon;
-        return (
-            <Link href={item.href} onClick={() => setMobileMenuOpen(false)} title={expanded ? undefined : item.name} className={itemClass(item.active, expanded)}>
-                <Icon
-                    className={`h-[18px] w-[18px] flex-shrink-0 ${expanded ? 'mr-3' : ''} ${item.active ? 'text-[var(--trac-accent)]' : 'text-white/50 group-hover:text-white/70'}`}
-                    strokeWidth={item.active ? 2.2 : 1.8}
-                />
-                {expanded && <span className="whitespace-nowrap">{item.name}</span>}
-            </Link>
-        );
-    };
+const menuPanel = 'z-[70] min-w-[200px] rounded-2xl bg-white p-1.5 text-sm text-ink shadow-lift focus:outline-none';
+const menuItem = 'flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left font-medium data-[focus]:bg-weak';
 
-    const openCreate = () => { setShowCreateProject(true); setMobileMenuOpen(false); };
-
-    const BoardsDropdown = ({ expanded = true }) => {
-        const active = route().current('projects.*');
-        const currentId = route().params?.project;
-        return (
-            <div>
-                <button
-                    type="button"
-                    onClick={() => setBoardsOpen((o) => !o)}
-                    title={expanded ? undefined : 'Boards'}
-                    className={`w-full ${itemClass(active, expanded)}`}
-                >
-                    <FolderKanban
-                        className={`h-[18px] w-[18px] flex-shrink-0 ${expanded ? 'mr-3' : ''} ${active ? 'text-[var(--trac-accent)]' : 'text-white/50 group-hover:text-white/70'}`}
-                        strokeWidth={active ? 2.2 : 1.8}
-                    />
-                    {expanded && (
-                        <>
-                            <span className="flex-1 text-left whitespace-nowrap">Boards</span>
-                            <ChevronDown size={15} className={`text-white/50 transition-transform ${boardsOpen ? 'rotate-180' : ''}`} />
-                        </>
-                    )}
-                </button>
-
-                {expanded && boardsOpen && (
-                    <div className="mt-0.5 space-y-0.5 pl-7">
-                        {projects.length === 0 ? (
-                            <button type="button" onClick={openCreate} className="flex w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-white/70 transition-colors hover:bg-white/10 hover:text-white">
-                                <Plus size={14} /> Create project
-                            </button>
-                        ) : (
-                            <>
-                                {projects.map((p) => {
-                                    const isCurrent = active && String(currentId) === String(p.id);
-                                    return (
-                                        <Link
-                                            key={p.id}
-                                            href={route('projects.show', p.id)}
-                                            onClick={() => setMobileMenuOpen(false)}
-                                            className={`block truncate rounded-lg px-3 py-1.5 text-sm transition-colors ${isCurrent ? 'bg-white/10 font-medium text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}
-                                            title={p.name}
-                                        >
-                                            {p.name}
-                                        </Link>
-                                    );
-                                })}
-                                <button type="button" onClick={openCreate} className="flex w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-white/45 transition-colors hover:text-white">
-                                    <Plus size={13} /> New project
-                                </button>
-                            </>
-                        )}
-                    </div>
-                )}
-            </div>
-        );
-    };
-
-    const SidebarContent = ({ expanded = true, showToggle = false }) => (
-        <div className="flex h-full flex-col">
-            {/* Logo */}
-            <div className={`flex h-16 shrink-0 items-center justify-between ${expanded ? 'px-6' : 'px-2'}`}>
-                <Link href="/" className="flex items-center gap-2 overflow-hidden">
-                    <TracLogo size={28} />
-                    {expanded && <span className="text-xl font-bold tracking-tight text-white whitespace-nowrap">MeenitsTrac</span>}
-                </Link>
-                {showToggle && expanded && (
-                    <button
-                        type="button"
-                        onClick={toggleSidebarCollapse}
-                        aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                        className="hidden lg:flex flex-shrink-0 items-center justify-center rounded-lg p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
-                    >
-                        <ChevronsLeft size={18} strokeWidth={1.75} />
-                    </button>
-                )}
-            </div>
-            {showToggle && !expanded && (
-                <div className="flex justify-center pb-2">
-                    <button
-                        type="button"
-                        onClick={toggleSidebarCollapse}
-                        aria-label="Expand sidebar"
-                        className="hidden lg:flex flex-shrink-0 items-center justify-center rounded-lg p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
-                    >
-                        <ChevronsRight size={18} strokeWidth={1.75} />
-                    </button>
-                </div>
-            )}
-
-            {/* Team switcher */}
-            <div className="px-4 pb-3">
-                <Dropdown>
-                    <Dropdown.Trigger>
-                        <button className={`flex w-full items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-left transition-colors hover:bg-white/15 ${expanded ? '' : 'justify-center px-2'}`}>
-                            <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-xs font-bold" style={{ background: 'var(--trac-accent)', color: 'var(--trac-ink)' }}>
-                                {currentTeam?.name?.charAt(0)?.toUpperCase() ?? 'T'}
-                            </span>
-                            {expanded && (
-                                <>
-                                    <span className="flex-1 truncate text-sm font-semibold text-white">{currentTeam?.name ?? 'No team'}</span>
-                                    <ChevronDown size={14} className="flex-shrink-0 text-white/50" />
-                                </>
-                            )}
-                        </button>
-                    </Dropdown.Trigger>
-                    <Dropdown.Content width="60">
-                        <div className="px-3 pb-1 pt-2 text-[0.6rem] font-bold uppercase tracking-wider text-gray-400">Your teams</div>
-                        {teams.map((t) => (
-                            <button
-                                key={t.id}
-                                onClick={() => router.post(route('teams.switch', t.id))}
-                                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-100"
-                            >
-                                <span className="flex items-center gap-2 truncate">
-                                    <Building2 size={14} className="flex-shrink-0 text-gray-400" />
-                                    <span className="truncate">{t.name}</span>
-                                </span>
-                                {currentTeam?.id === t.id && <Check size={15} style={{ color: 'var(--trac-primary)' }} />}
-                            </button>
-                        ))}
-                    </Dropdown.Content>
-                </Dropdown>
-            </div>
-
-            {/* Navigation sections */}
-            <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 py-4">
-                <div className="mb-4">
-                    {expanded && (
-                        <div className="px-3 mb-2">
-                            <span className="text-[0.6rem] font-bold uppercase tracking-[0.12em] text-white/40 whitespace-nowrap">Planning</span>
-                        </div>
-                    )}
-                    <nav className="space-y-0.5">
-                        <NavItem item={dashboardItem} expanded={expanded} />
-                        <BoardsDropdown expanded={expanded} />
-                        {planningNav.map((item) => <NavItem key={item.name} item={item} expanded={expanded} />)}
-                    </nav>
-                </div>
-                <div className="my-3 border-t border-white/10" />
-                <NavSection title="Settings" items={settingsNav} expanded={expanded} />
-            </div>
-
-            {/* Bottom Profile */}
-            <div className="border-t border-white/10 p-4">
-                <Dropdown>
-                    <Dropdown.Trigger>
-                        <button className={`flex w-full items-center rounded-lg px-3 py-2 transition-colors hover:bg-white/10 ${expanded ? 'justify-between' : 'justify-center px-2'}`}>
-                            <div className="flex items-center truncate">
-                                <div className="trac-avatar trac-avatar-md flex-shrink-0" style={{ backgroundColor: 'var(--trac-accent)', color: 'var(--trac-ink)' }}>
-                                    {user.name.charAt(0)}
-                                </div>
-                                {expanded && (
-                                    <span className="ml-3 truncate text-sm font-medium text-white">
-                                        {user.name}
-                                    </span>
-                                )}
-                            </div>
-                        </button>
-                    </Dropdown.Trigger>
-                    <Dropdown.Content align="top" width="48">
-                        <Dropdown.Link href={route('profile.edit')} className="flex items-center gap-2 text-sm text-gray-700">
-                            <User size={16} /> Profile
-                        </Dropdown.Link>
-                        <Dropdown.Link href={route('logout')} method="post" as="button" className="flex items-center gap-2 text-sm text-red-600">
-                            <LogOut size={16} /> Log Out
-                        </Dropdown.Link>
-                    </Dropdown.Content>
-                </Dropdown>
-            </div>
-        </div>
-    );
+/** Sidebar contents, shared by the desktop column and the phone drawer. */
+function SidebarBody({ wide, onToggle, onClose, onNewProject }) {
+    const { auth, sidebarProjects = [], currentTeam, teams = [] } = usePage().props;
+    const boards = route().current('projects.*');
+    const currentId = route().params?.project;
+    const [open, setOpen] = useState(true);
+    const is = (name) => route().current(name);
+    const teamName = currentTeam?.name ?? 'My workspace';
 
     return (
-        <div className="flex h-screen bg-gray-50 overflow-hidden">
-            <ToastManager />
-            {/* Mobile menu backdrop */}
-            {mobileMenuOpen && (
-                <div
-                    className="fixed inset-0 z-40 bg-gray-900/80 backdrop-blur-sm transition-opacity lg:hidden"
-                    onClick={() => setMobileMenuOpen(false)}
-                />
-            )}
-
-            {/* Mobile Sidebar — always full width, no collapse (off-canvas drawer already hides/shows it) */}
-            <div className={`fixed inset-y-0 left-0 z-50 w-72 transform bg-[var(--trac-primary-950)] trac-brand-gradient transition-transform duration-300 ease-in-out lg:hidden ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-                }`}>
-                <SidebarContent expanded={true} showToggle={false} />
+        <>
+            <div className={cx('flex h-16 flex-none items-center gap-2', wide ? 'pl-4 pr-2' : 'justify-center')}>
+                {wide && (
+                    <Link href={route('dashboard')} className="flex flex-1 items-center gap-2 text-[17px] font-bold tracking-tight text-white">
+                        <TracLogo size={26} />MeenitsTrac
+                    </Link>
+                )}
+                <button
+                    type="button"
+                    onClick={onClose ?? onToggle}
+                    aria-label={onClose ? 'Close menu' : wide ? 'Collapse sidebar' : 'Expand sidebar'}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white max-lg:h-11 max-lg:w-11"
+                >
+                    {onClose ? <X size={20} aria-hidden /> : <PanelLeft size={18} strokeWidth={1.8} aria-hidden />}
+                </button>
             </div>
 
-            {/* Desktop Sidebar */}
-            <div
-                className={`hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 trac-brand-gradient border-r border-[var(--trac-primary-800)] transition-all duration-300 ease-in-out ${expanded ? 'lg:w-64' : 'lg:w-20'
-                    } ${sidebarPeek ? 'shadow-2xl shadow-black/40 z-40' : ''}`}
-            >
-                <SidebarContent expanded={expanded} showToggle={true} />
-            </div>
-
-            {/* Main Content wrapper — padding tracks the persisted collapse state, not the
-               transient peek, so hovering to peek the sidebar never reflows the page. */}
-            <div className={`flex flex-1 flex-col overflow-hidden transition-[padding] duration-300 ease-in-out ${sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
-                }`}>
-                {/* Mobile Header */}
-                <div className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-x-4 border-b border-gray-200 bg-white px-4 shadow-sm lg:hidden">
-                    <button
-                        type="button"
-                        className="-m-2.5 p-2.5 text-gray-700 lg:hidden hover:text-gray-900 transition-colors"
-                        onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            <div className="px-2 pb-4 pt-1">
+                <Menu>
+                    <MenuButton
+                        aria-label={`Workspace: ${teamName}`}
+                        title={wide ? undefined : teamName}
+                        className={cx('flex h-12 w-full items-center gap-2.5 rounded-xl border border-white/[.14] bg-white/[.08] text-left text-sm font-semibold text-white hover:bg-white/[.13]', wide ? 'px-2.5' : 'justify-center')}
                     >
-                        <span className="sr-only">Open sidebar</span>
-                        <Menu className="h-6 w-6" aria-hidden="true" />
-                    </button>
-                    <div className="flex flex-1 justify-between gap-x-4 lg:hidden">
-                        <div className="font-semibold text-gray-900 truncate">
-                            {header}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Main scrollable area */}
-                <main className="flex-1 overflow-y-auto overflow-x-hidden">
-                    {/* Desktop Header Slot */}
-                    {header && (
-                        <div className="hidden lg:block border-b border-gray-200 bg-white px-8 py-4">
-                            {typeof header === 'string' ? (
-                                <h1 className="text-xl font-bold tracking-tight text-gray-900">{header}</h1>
-                            ) : header}
-                        </div>
-                    )}
-
-                    <div className="px-4 py-6 sm:px-6 lg:px-8">
-                        {children}
-                    </div>
-                </main>
+                        <span className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-lg bg-trac-lime text-[13px] text-ink">{teamName.charAt(0).toUpperCase()}</span>
+                        {wide && <><span className="min-w-0 flex-1 truncate">{teamName}</span><ChevronsUpDown size={16} aria-hidden className="flex-none text-white/70" /></>}
+                    </MenuButton>
+                    <MenuItems anchor={{ to: 'bottom start', gap: 6 }} className={menuPanel}>
+                        <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-sub">Workspaces</p>
+                        {teams.map((team) => (
+                            <MenuItem key={team.id}>
+                                <button type="button" className={menuItem} onClick={() => team.id !== currentTeam?.id && router.post(route('teams.switch', team.id))}>
+                                    <span className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-md bg-hair text-xs font-semibold">{team.name.charAt(0).toUpperCase()}</span>
+                                    <span className="max-w-[200px] flex-1 truncate">{team.name}</span>
+                                    {team.id === currentTeam?.id && <Check size={16} aria-label="Current workspace" className="text-trac-800" />}
+                                </button>
+                            </MenuItem>
+                        ))}
+                    </MenuItems>
+                </Menu>
             </div>
 
-            <CreateProjectModal show={showCreateProject} onClose={() => setShowCreateProject(false)} />
+            <nav aria-label="Main" className="scrollbar-none flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-4 pt-0.5">
+                <Group wide={wide}>Planning</Group>
+                <NavItem wide={wide} icon={LayoutDashboard} name="Dashboard" href={route('dashboard')} active={is('dashboard')} />
+                <button
+                    type="button"
+                    onClick={() => (wide ? setOpen(!open) : onToggle())}
+                    aria-expanded={wide ? open : undefined}
+                    aria-label={wide ? undefined : 'Boards'}
+                    title={wide ? undefined : 'Boards'}
+                    className={cx(itemClass(boards, wide), 'flex-none')}
+                >
+                    <FolderKanban size={18} strokeWidth={boards ? 2 : 1.8} aria-hidden className={cx('flex-none', boards && 'text-trac-lime')} />
+                    {wide && <><span className="flex-1">Boards</span><ChevronDown size={16} aria-hidden className={cx('text-white/70 transition-transform', !open && '-rotate-90')} /></>}
+                </button>
+                {wide && open && (
+                    <div className="flex flex-col gap-0.5 pl-5">
+                        {sidebarProjects.map((p) => {
+                            const on = boards && String(currentId) === String(p.id);
+                            return (
+                                <Link
+                                    key={p.id}
+                                    href={route('projects.show', p.id)}
+                                    aria-current={on ? 'page' : undefined}
+                                    className={cx('flex h-[34px] flex-none items-center gap-2.5 rounded-lg px-3 text-sm max-lg:h-11', on ? 'bg-white/10 font-medium text-white' : 'text-white/[.78] hover:bg-white/10 hover:text-white')}
+                                >
+                                    <Dot color={projectColor(p.id)} /><span className="truncate">{p.name}</span>
+                                </Link>
+                            );
+                        })}
+                        <button type="button" onClick={onNewProject} className="flex h-[34px] flex-none items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-white/[.78] hover:bg-white/10 hover:text-white max-lg:h-11">
+                            <Plus size={14} strokeWidth={1.8} aria-hidden />New project
+                        </button>
+                    </div>
+                )}
+                <NavItem wide={wide} icon={Inbox} name="Backlog" href={route('backlog.index')} active={is('backlog.*')} />
+                <NavItem wide={wide} icon={CircleDot} name="Issues" href={route('issues.index')} active={is('issues.*')} />
+                <NavItem wide={wide} icon={ChartColumn} name="Reports" href={route('reports.index')} active={is('reports.*')} />
+                <span className="h-5 flex-none" />
+                <Group wide={wide}>Settings</Group>
+                <NavItem wide={wide} icon={Users} name="Members" href={route('team.members.index')} active={is('team.members.*')} />
+                <NavItem wide={wide} icon={Plug} name="Integration" href={route('integration.index')} active={is('integration.*')} />
+                <NavItem wide={wide} icon={User} name="Profile" href={route('profile.edit')} active={is('profile.*')} />
+            </nav>
+
+            <div className="border-t border-white/[.12] p-2">
+                <Menu>
+                    <MenuButton aria-label={`Account: ${auth.user.name}`} className={cx('flex h-12 w-full items-center gap-2.5 rounded-[10px] text-left text-sm font-medium text-white hover:bg-white/10', wide ? 'px-2' : 'justify-center')}>
+                        <Avatar name={auth.user.name} size={32} ring="rgba(255,255,255,.3)" />
+                        {wide && <><span className="min-w-0 flex-1 truncate">{auth.user.name}</span><Ellipsis size={18} aria-hidden className="flex-none text-white/70" /></>}
+                    </MenuButton>
+                    <MenuItems anchor={{ to: 'top start', gap: 6 }} className={menuPanel}>
+                        <p className="max-w-[240px] truncate px-2.5 pb-1 pt-1.5 text-xs text-sub">{auth.user.email}</p>
+                        <MenuItem><Link href={route('profile.edit')} className={menuItem}><User size={17} strokeWidth={1.8} aria-hidden className="text-sub" />Profile</Link></MenuItem>
+                        <MenuItem><button type="button" onClick={() => router.post(route('logout'))} className={cx(menuItem, 'text-late')}><LogOut size={17} strokeWidth={1.8} aria-hidden />Log out</button></MenuItem>
+                    </MenuItems>
+                </Menu>
+            </div>
+        </>
+    );
+}
+
+/**
+ * The signed-in shell: sidebar on computers, a bar and a drawer on phones.
+ * `header` replaces the standard desktop header; `phoneAction` sits at the right of the phone bar;
+ * `fab` is { label, onClick } for the round button on phones.
+ */
+export default function SidebarLayout({ title, sub, actions, header, phoneAction, fab, children, bodyClass = 'gap-4' }) {
+    const { url } = usePage();
+    const [collapsed, setCollapsed] = useState(readCollapsed);
+    const [peek, setPeek] = useState(false);
+    const [drawer, setDrawer] = useState(false);
+    const [newProject, setNewProject] = useState(false);
+    const wide = !collapsed || peek;
+
+    useEffect(() => { setDrawer(false); }, [url]);
+
+    const toggle = () => {
+        const next = !collapsed;
+        setCollapsed(next);
+        setPeek(false);
+        try { window.localStorage.setItem(STORE, next ? 'collapsed' : 'expanded'); } catch { /* not remembered in private mode */ }
+    };
+    const openNewProject = () => { setDrawer(false); setNewProject(true); };
+
+    return (
+        <div className="flex min-h-dvh bg-white text-ink">
+            {!header && title && <Head title={title} />}
+            <aside className={cx('sticky top-0 h-dvh flex-none transition-[width] duration-200 max-lg:hidden', collapsed ? 'w-16' : 'w-[216px]')}>
+                <div
+                    onMouseEnter={() => collapsed && setPeek(true)}
+                    onMouseLeave={() => setPeek(false)}
+                    className={cx('trac-sidebar relative z-30 flex h-full flex-col text-white transition-[width] duration-200', wide ? 'w-[216px]' : 'w-16', peek && 'shadow-lift')}
+                >
+                    <SidebarBody wide={wide} onToggle={toggle} onNewProject={openNewProject} />
+                </div>
+            </aside>
+
+            <Dialog open={drawer} onClose={setDrawer} className="relative z-50 lg:hidden">
+                <DialogBackdrop transition className="fixed inset-0 bg-[rgba(10,13,20,.5)] transition-opacity duration-150 data-[closed]:opacity-0" />
+                <DialogPanel transition aria-label="Menu" className="trac-sidebar fixed inset-y-0 left-0 flex w-[288px] max-w-[84%] flex-col text-white transition duration-200 data-[closed]:-translate-x-full">
+                    <SidebarBody wide onClose={() => setDrawer(false)} onNewProject={openNewProject} />
+                </DialogPanel>
+            </Dialog>
+
+            <div className="flex min-w-0 flex-1 flex-col">
+                <div className="sticky top-0 z-20 flex h-14 flex-none items-center gap-1 border-b border-line bg-white px-2 lg:hidden">
+                    <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-[10px]"><MenuIcon size={18} strokeWidth={1.8} aria-hidden /></button>
+                    <span className="min-w-0 flex-1 truncate text-[17px] font-semibold" aria-hidden="true">{title}</span>
+                    {phoneAction}
+                </div>
+                {header ?? (
+                    <header className="flex min-h-[72px] flex-none flex-wrap items-center gap-3 border-b border-line px-8 py-3 max-lg:sr-only">
+                        <div className="min-w-0 flex-1 basis-60">
+                            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+                            {sub && <p className="text-sm text-sub">{sub}</p>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2.5 max-lg:hidden">{actions}</div>
+                    </header>
+                )}
+                <main className={cx('flex flex-1 flex-col px-8 pb-8 pt-6 max-lg:px-4 max-lg:pt-4', fab && 'max-lg:pb-24', bodyClass)}>{children}</main>
+            </div>
+
+            {fab && (
+                <button type="button" aria-label={fab.label} onClick={fab.onClick} className="btn-primary fixed bottom-5 right-4 z-30 inline-flex h-14 w-14 items-center justify-center rounded-[18px] border !shadow-lift lg:hidden">
+                    <Plus size={24} strokeWidth={2.2} aria-hidden />
+                </button>
+            )}
+            <CreateProjectModal show={newProject} onClose={() => setNewProject(false)} />
+            <ToastManager />
         </div>
     );
 }

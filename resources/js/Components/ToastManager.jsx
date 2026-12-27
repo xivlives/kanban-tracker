@@ -1,106 +1,52 @@
-import React, { useState, useEffect, Fragment } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
-import { Transition } from '@headlessui/react';
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
 
 let toastId = 0;
 
 export default function ToastManager() {
     const { flash, errors } = usePage().props;
     const [toasts, setToasts] = useState([]);
+    const timers = useRef([]);
 
-    const addToast = (message, type) => {
-        const id = ++toastId;
-        setToasts((prev) => [...prev, { id, message, type }]);
-
-        // Auto remove after 4 seconds
-        setTimeout(() => {
-            setToasts((prev) => prev.filter((t) => t.id !== id));
-        }, 4000);
-    };
-
-    const removeToast = (id) => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-    };
+    const remove = (id) => setToasts((all) => all.filter((t) => t.id !== id));
 
     useEffect(() => {
-        if (flash?.success) {
-            addToast(flash.success, 'success');
-        }
-        if (flash?.error) {
-            addToast(flash.error, 'error');
-        }
-        if (errors && Object.keys(errors).length > 0) {
-            const firstError = Object.values(errors)[0];
-            addToast(firstError, 'error');
-        }
+        const firstError = errors && Object.values(errors)[0];
+        const next = [
+            flash?.success && { type: 'success', message: flash.success },
+            (flash?.error || firstError) && { type: 'error', message: flash?.error || firstError },
+        ].filter(Boolean).map((t) => ({ ...t, id: ++toastId }));
+        if (!next.length) return;
+        setToasts((all) => [...all, ...next]);
+        next.forEach((t) => timers.current.push(setTimeout(() => remove(t.id), t.type === 'error' ? 7000 : 4000)));
     }, [flash, errors]);
 
+    // For requests that do not go through Inertia: dispatch `trac:toast` with { type, message }.
+    useEffect(() => {
+        const show = ({ detail }) => {
+            const id = ++toastId;
+            setToasts((all) => [...all, { ...detail, id }]);
+            timers.current.push(setTimeout(() => remove(id), 7000));
+        };
+        window.addEventListener('trac:toast', show);
+        return () => window.removeEventListener('trac:toast', show);
+    }, []);
+
+    useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
     return (
-        <div
-            aria-live="assertive"
-            className="pointer-events-none fixed inset-0 flex flex-col items-end px-4 py-6 sm:p-6"
-            style={{ zIndex: 9999 }}
-        >
-            <div className="flex w-full flex-col items-center space-y-4 sm:items-end">
-                {toasts.map((toast) => (
-                    <Transition
-                        key={toast.id}
-                        show={true}
-                        as={Fragment}
-                        enter="transform ease-out duration-300 transition"
-                        enterFrom="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2"
-                        enterTo="translate-y-0 opacity-100 sm:translate-x-0"
-                        leave="transition ease-in duration-100"
-                        leaveFrom="opacity-100"
-                        leaveTo="opacity-0"
-                    >
-                        <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-lg bg-white shadow-lg ring-1 ring-black ring-opacity-5">
-                            <div className="p-4">
-                                <div className="flex items-start">
-                                    <div className="flex-shrink-0 mt-0.5">
-                                        {toast.type === 'success' && (
-                                            <div className="h-6 w-6 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-500">
-                                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                                </svg>
-                                            </div>
-                                        )}
-                                        {toast.type === 'error' && (
-                                            <div className="h-6 w-6 rounded-full bg-red-50 flex items-center justify-center text-red-500">
-                                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                                </svg>
-                                            </div>
-                                        )}
-                                        {toast.type === 'info' && (
-                                            <div className="h-6 w-6 rounded-full bg-blue-50 flex items-center justify-center text-blue-500">
-                                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
-                                                </svg>
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="ml-3 w-0 flex-1 pt-0.5">
-                                        <p className="text-sm font-medium text-gray-900">{toast.message}</p>
-                                    </div>
-                                    <div className="ml-4 flex flex-shrink-0">
-                                        <button
-                                            type="button"
-                                            className="inline-flex rounded-md bg-white text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[var(--trac-primary)] focus:ring-offset-2"
-                                            onClick={() => removeToast(toast.id)}
-                                        >
-                                            <span className="sr-only">Close</span>
-                                            <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-                                            </svg>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </Transition>
-                ))}
-            </div>
+        <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-[80] flex flex-col items-center gap-2 p-4 max-lg:bottom-20 sm:items-end sm:p-6">
+            {toasts.map((t) => {
+                const Icon = t.type === 'success' ? CircleCheck : CircleAlert;
+                return (
+                    <div key={t.id} role={t.type === 'error' ? 'alert' : undefined} className="pointer-events-auto flex w-full max-w-[360px] items-start gap-2.5 rounded-2xl bg-white p-3 pl-4 text-sm text-ink shadow-lift">
+                        <Icon size={18} strokeWidth={2} aria-hidden className={`mt-[7px] flex-none ${t.type === 'success' ? 'text-trac-success' : 'text-trac-danger'}`} />
+                        <p className="min-w-0 flex-1 py-1.5 font-medium">{t.message}</p>
+                        <button type="button" aria-label="Dismiss message" onClick={() => remove(t.id)} className="icon-btn h-8 w-8"><X size={16} aria-hidden /></button>
+                    </div>
+                );
+            })}
         </div>
     );
 }

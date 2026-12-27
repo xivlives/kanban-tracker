@@ -33,7 +33,9 @@ class IssueController extends Controller
             $query->where('priority', $request->input('priority'));
         }
         if ($request->filled('assigned_to')) {
-            $query->where('assigned_to', $request->input('assigned_to'));
+            $request->input('assigned_to') === 'none'
+                ? $query->whereNull('assigned_to')
+                : $query->where('assigned_to', $request->input('assigned_to'));
         }
         if ($request->filled('project_id')) {
             $query->where('project_id', $request->input('project_id'));
