@@ -63,6 +63,11 @@ class TeamInvitationController extends Controller
                 'invitation_id' => $invitation->id,
                 'error' => $e->getMessage(),
             ]);
+
+            // Nobody received the link, so drop it; otherwise a retry is refused as already sent.
+            $invitation->delete();
+
+            return back()->withErrors(['email' => "We couldn't send the invitation email. Please try again in a few minutes."]);
         }
 
         return back()->with('success', "Invitation sent to {$data['email']}.");
