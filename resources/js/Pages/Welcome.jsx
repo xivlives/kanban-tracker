@@ -1,344 +1,169 @@
-import { Head, Link } from "@inertiajs/react";
-import TracLogo from "@/Components/TracLogo";
+import { Head, Link } from '@inertiajs/react';
+import { motion, MotionConfig } from 'motion/react';
+import { BookOpen, Briefcase, Check, Users } from 'lucide-react';
+import TracLogo from '@/Components/TracLogo';
+import { BacklogDemo, BoardDemo, MeetingDemo, ReportDemo, TeamDemo, TimelineDemo } from '@/Components/landing/FeatureDemos';
+import HeroBoard from '@/Components/landing/HeroBoard';
+import { EASE, Reveal } from '@/Components/landing/Reveal';
+import { Button, cx } from '@/Components/ui';
 
-const FEATURES = [
-    {
-        title: "Drag & drop kanban",
-        body: "Move tasks across Pending, In Progress and Done. Your whole workload at a glance, without the overhead.",
-        color: "var(--trac-primary)",
-        icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2",
-    },
-    {
-        title: "Action items from meetings",
-        body: "Connect Meenits and your meeting to-dos land on the board automatically — assigned, labelled, and tracked.",
-        color: "var(--trac-accent)",
-        icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
-    },
-    {
-        title: "Automated reports",
-        body: "Daily progress reports on completion rates and momentum, generated overnight and ready each morning.",
-        color: "var(--trac-orange)",
-        icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z",
-    },
-    {
-        title: "Team workspaces",
-        body: "Every team member lands in their own project view. Invite colleagues, assign tasks, and see who's doing what.",
-        color: "var(--trac-primary)",
-        icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z",
-    },
-    {
-        title: "Project timelines",
-        body: "See every project's tasks mapped across time. Spot what's overdue, what's coming up, and what's already shipped.",
-        color: "var(--trac-orange)",
-        icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
-    },
-    {
-        title: "Backlog management",
-        body: "Park ideas and unprioritised work in the backlog. Pull them into active sprints when the time is right.",
-        color: "var(--trac-accent)",
-        icon: "M4 6h16M4 10h16M4 14h16M4 18h16",
-    },
+const WRAP = 'mx-auto w-full max-w-[1280px] px-8 max-sm:px-5';
+
+/* ---------- features ---------- */
+function Feature({ title, body, wide, half, dark, children }) {
+    return (
+        <Reveal as="article" whileHover={{ y: -4 }} className={cx('flex min-w-0 flex-col gap-6 overflow-hidden rounded-[20px] border p-6 max-sm:basis-full max-sm:p-5', dark ? 'trac-brand-gradient border-trac-950 text-white' : 'border-line bg-white shadow-xs', wide ? 'flex-[2_1_600px]' : half ? 'flex-[1_1_460px]' : 'flex-[1_1_300px]')}>
+            <div className="flex min-h-[216px] flex-1 flex-col justify-center">{children}</div>
+            <div className="min-h-[74px]">
+                <h3 className="text-lg font-semibold leading-6 tracking-tight">{title}</h3>
+                <p className={cx('mt-1.5 text-pretty text-[15px] leading-[22px]', dark ? 'text-white/80' : 'text-sub')}>{body}</p>
+            </div>
+        </Reveal>
+    );
+}
+
+const Heading = ({ title, sub }) => (
+    <Reveal className="flex max-w-[640px] flex-col gap-3">
+        <h2 className="text-balance text-[40px] font-semibold leading-[48px] tracking-tight max-sm:text-[32px] max-sm:leading-10">{title}</h2>
+        {sub && <p className="text-pretty text-lg leading-7 text-sub">{sub}</p>}
+    </Reveal>
+);
+
+const STEPS = [
+    ['Create a project', 'Name it, describe it and invite your team. It takes seconds.'],
+    ['Add and assign tasks', 'Give each task an owner and a due date, then drag it across the board as work moves.'],
+    ['Connect Meenits, if you like', 'Link your account once and action items from your meetings go straight to the right board.'],
 ];
-
-const HOW_IT_WORKS = [
-    {
-        number: "01",
-        title: "Create a project",
-        body: "Set up a project in seconds — name it, describe it, and invite your team. No configuration maze required.",
-        color: "var(--trac-primary)",
-    },
-    {
-        number: "02",
-        title: "Add & assign tasks",
-        body: "Break the project into tasks. Assign owners, set due dates, and drag them through your kanban board as work progresses.",
-        color: "var(--trac-accent)",
-    },
-    {
-        number: "03",
-        title: "Connect Meenits (optional)",
-        body: "Link your Meenits account once. Every action item from your meetings lands directly on the right board — zero copy-pasting.",
-        color: "var(--trac-orange)",
-    },
+const USES = [
+    [BookOpen, 'Students', 'Turn lecture action items into study tasks', 'Meenits picks out the to-dos from class. Trac turns them into a revision board, so nothing slips before the exam.'],
+    [Briefcase, 'Freelancers', 'From client call to task list', 'Record the briefing in Meenits and the deliverables appear in Trac as an assigned list.'],
+    [Users, 'Teams', 'Keep every meeting decision', 'Stand-ups, retros and planning sessions become tracked tasks with an owner and a due date.'],
 ];
-
-const USE_CASES = [
-    {
-        label: "Students",
-        headline: "Turn lecture action items into study tasks",
-        body: "Meenits captures your class discussion and generates to-do items. MeenitsTrac turns them into a revision board so nothing falls through before the exam.",
-        icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.75 0-3.332.477-4.5 1.253",
-    },
-    {
-        label: "Freelancers",
-        headline: "Client calls → tasks in seconds",
-        body: "Record the client briefing in Meenits, let it extract deliverables, and watch them appear as an assigned task list in Trac — ready to ship.",
-        icon: "M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z",
-    },
-    {
-        label: "Teams",
-        headline: "Never lose a meeting decision again",
-        body: "Stand-ups, retros, planning sessions — every decision becomes a tracked task with an owner and a due date, synced across the whole team instantly.",
-        icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z",
-    },
+const FOOTER = [
+    ['Product', [['Features', '#features'], ['How it works', '#how'], ['Pricing', 'https://meenits.app/#pricing']]],
+    ['Meenits suite', [['Meenits (Personal)', 'https://app.meenits.app'], ['Meenits for Teams', 'https://org.meenits.app'], ['meenits.app', 'https://meenits.app']]],
+    ['Company', [['Privacy Policy', 'https://meenits.app/privacy'], ['Terms of Service', 'https://meenits.app/terms']]],
 ];
 
 export default function Welcome({ auth }) {
+    const signedIn = Boolean(auth?.user);
+    const navLink = 'inline-flex h-11 items-center text-[15px] font-medium text-white hover:text-trac-lime';
+    const start = signedIn
+        ? <Button kind="lime" size="lg" href={route('dashboard')}>Open your dashboard</Button>
+        : <Button kind="lime" size="lg" href={route('register')}>Get started free</Button>;
+
     return (
-        <>
-            <Head title="MeenitsTrac — Track every task" />
-            <div className="min-h-screen bg-gray-50">
+        <MotionConfig reducedMotion="user">
+        <div className="bg-white text-ink">
+            <Head title="Track every task, close every loop">
+                <meta name="description" content="A clean kanban tracker for your projects. Use it on its own, or connect Meenits and the action items from your meetings become tracked tasks." />
+            </Head>
 
-                {/* ── HERO ── */}
-                <div className="trac-brand-gradient relative overflow-hidden text-white">
-                    {/* Ambient glows */}
-                    <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full opacity-25 blur-3xl" style={{ background: "radial-gradient(circle, var(--trac-accent), transparent 70%)" }} />
-                    <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full opacity-20 blur-3xl" style={{ background: "radial-gradient(circle, var(--trac-primary), transparent 70%)" }} />
+            <header className="trac-brand-gradient flex min-h-screen flex-col text-white [min-height:100dvh]">
+                <nav aria-label="Main" className={cx(WRAP, 'flex flex-wrap items-center gap-x-7 gap-y-3 py-5')}>
+                    <Link href="/" className="inline-flex items-center gap-2 text-xl font-bold tracking-tight"><TracLogo size={32} />MeenitsTrac</Link>
+                    <span className="flex-1" />
+                    <a href="#features" className={cx(navLink, 'max-sm:hidden')}>Features</a>
+                    <a href="#how" className={cx(navLink, 'max-sm:hidden')}>How it works</a>
+                    {signedIn ? <Link href={route('dashboard')} className={navLink}>Dashboard</Link> : (
+                        <>
+                            <Link href={route('login')} className={navLink}>Log in</Link>
+                            <Button kind="glass" href={route('register')} className="!h-11 max-sm:!hidden">Sign up free</Button>
+                        </>
+                    )}
+                </nav>
+                <div className={cx(WRAP, 'flex flex-1 flex-wrap items-center gap-14 pb-[72px] pt-8 max-sm:gap-10 max-sm:pb-10 max-sm:pt-4')}>
+                    <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-6 max-sm:basis-full">
+                        <h1 className="text-[clamp(42px,4.6vw,66px)] font-bold leading-[1.04] tracking-[-.035em]">Track every task. <span className="block text-trac-lime">Close every loop.</span></h1>
+                        <p className="max-w-[480px] text-pretty text-lg leading-7 text-white/85">A clean kanban tracker for your projects. Use it on its own, or connect Meenits and the action items from your meetings become tracked tasks.</p>
+                        <div className="flex flex-wrap gap-3">{start}{!signedIn && <Button kind="glass" size="lg" href={route('login')}>Sign in</Button>}</div>
+                        <ul className="flex flex-col gap-2 text-sm text-white/85">
+                            {['No credit card required', 'Free tier available', 'Works with Google Meet, Zoom & Teams'].map((t) => (
+                                <li key={t} className="inline-flex items-center gap-1.5"><Check size={16} strokeWidth={2.4} aria-hidden className="text-trac-lime" />{t}</li>
+                            ))}
+                        </ul>
+                    </div>
+                    <HeroBoard />
+                </div>
+            </header>
 
-                    <nav className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
-                        <span className="inline-flex items-center gap-2 text-white">
-                            <TracLogo size={32} />
-                            <span className="text-xl font-bold tracking-tight">MeenitsTrac</span>
-                        </span>
-                        <div className="flex items-center gap-3">
-                            {auth?.user ? (
-                                <Link href={route("dashboard")} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold" style={{ color: "var(--trac-primary-800)" }}>
-                                    Dashboard
-                                </Link>
-                            ) : (
-                                <>
-                                    <Link href={route("login")} className="px-4 py-2 text-sm font-semibold text-white/90 hover:text-white transition">
-                                        Log in
-                                    </Link>
-                                    <Link href={route("register")} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold transition hover:bg-white/90" style={{ color: "var(--trac-primary-800)" }}>
-                                        Sign up free
-                                    </Link>
-                                </>
-                            )}
+            <main>
+                <section id="features" className="bg-weak">
+                    <div className={cx(WRAP, 'flex flex-col gap-10 py-24 max-sm:py-16')}>
+                        <Heading title="Everything you need to ship" sub="Boards, reports, timelines and a backlog, with a direct line from your meetings to your tasks." />
+                        <div className="flex flex-wrap gap-4">
+                            <Feature wide title="Drag and drop boards" body="Move tasks from To do to Done and see the whole workload at a glance."><BoardDemo /></Feature>
+                            <Feature dark title="Action items from meetings" body="Connect Meenits and meeting to-dos land on the board, assigned and labelled."><MeetingDemo /></Feature>
+                            <Feature title="Daily reports" body="Completion and momentum, generated overnight and ready each morning."><ReportDemo /></Feature>
+                            <Feature wide title="Project timelines" body="Every task mapped across time. Drag a bar to see how a plan shifts."><TimelineDemo /></Feature>
+                            <Feature half title="Team workspaces" body="Invite colleagues, assign tasks and see who is doing what."><TeamDemo /></Feature>
+                            <Feature half title="A backlog for later" body="Park ideas, put them in order, then pull them onto the board when the time is right."><BacklogDemo /></Feature>
                         </div>
-                    </nav>
+                    </div>
+                </section>
 
-                    <div className="relative z-10 mx-auto max-w-7xl px-4 pb-28 pt-16 text-center sm:px-6 lg:px-8">
-                        <span className="mb-5 inline-block rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-white/80 backdrop-blur">
-                            Part of the Meenits suite
-                        </span>
-                        <h1 className="mt-4 text-4xl font-extrabold leading-tight sm:text-6xl">
-                            Track every task.
-                            <span className="block" style={{ color: "var(--trac-accent)" }}>Close every loop.</span>
-                        </h1>
-                        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-white/80">
-                            A clean kanban tracker for projects and tasks — built for individuals, freelancers, and teams. Use it standalone or connect Meenits to turn meeting action items into tracked work automatically.
-                        </p>
-                        <div className="mt-10 flex flex-wrap justify-center gap-4">
-                            <Link
-                                href={auth?.user ? route("dashboard") : route("register")}
-                                className="rounded-lg bg-white px-7 py-3.5 text-base font-bold shadow-lg transition hover:shadow-xl hover:-translate-y-0.5"
-                                style={{ color: "var(--trac-primary-800)" }}
-                            >
-                                {auth?.user ? "Go to dashboard" : "Get started free"}
-                            </Link>
-                            {!auth?.user && (
-                                <Link
-                                    href={route("login")}
-                                    className="rounded-lg border-2 border-white/30 bg-white/10 px-7 py-3.5 text-base font-bold text-white backdrop-blur transition hover:bg-white/20"
-                                >
-                                    Sign in
-                                </Link>
-                            )}
-                        </div>
+                <section id="how">
+                    <div className={cx(WRAP, 'flex flex-col gap-12 py-24 max-sm:gap-8 max-sm:py-16')}>
+                        <Heading title="Three steps to a working board" />
+                        <ol className="flex flex-wrap gap-8">
+                            {STEPS.map(([title, body], i) => (
+                                <Reveal as="li" key={title} delay={i * 0.15} className="relative flex flex-[1_1_280px] flex-col gap-3 pt-6">
+                                    <motion.span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 origin-left bg-trac" initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: 0.9, ease: EASE, delay: 0.2 + i * 0.3 }} />
+                                    <span className="text-[15px] font-semibold text-trac-800">Step {i + 1}</span>
+                                    <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
+                                    <p className="text-pretty text-base text-sub">{body}</p>
+                                </Reveal>
+                            ))}
+                        </ol>
+                    </div>
+                </section>
 
-                        {/* Social proof strip */}
-                        <div className="mt-14 flex flex-wrap justify-center gap-x-10 gap-y-3 text-sm text-white/60">
-                            {["No credit card required", "Free tier available", "Works with Google Meet, Zoom & Teams"].map((item) => (
-                                <span key={item} className="flex items-center gap-1.5">
-                                    <svg className="h-4 w-4 shrink-0 text-trac-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} style={{ color: "var(--trac-accent)" }}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                    </svg>
-                                    {item}
-                                </span>
+                <section>
+                    <div className={cx(WRAP, 'flex flex-col gap-10 pb-24 max-sm:pb-16')}>
+                        <Heading title="Built for how you actually work" />
+                        <div>
+                            {USES.map(([Icon, who, title, body]) => (
+                                <Reveal key={who} className="flex flex-wrap gap-x-8 gap-y-2 border-t border-line py-7">
+                                    <span className="inline-flex flex-[1_1_180px] items-center gap-2.5 self-start text-base font-semibold leading-7 text-trac-800"><Icon size={20} strokeWidth={1.8} aria-hidden />{who}</span>
+                                    <h3 className="flex-[2_1_320px] text-balance text-xl font-semibold tracking-tight max-sm:basis-full">{title}</h3>
+                                    <p className="flex-[3_1_380px] text-pretty text-base text-sub max-sm:basis-full">{body}</p>
+                                </Reveal>
                             ))}
                         </div>
                     </div>
-                </div>
+                </section>
 
-                {/* ── HOW IT WORKS ── */}
-                <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-                    <div className="mb-12 text-center">
-                        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--trac-primary)" }}>How it works</span>
-                        <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl" style={{ color: "var(--trac-ink)" }}>Three steps. Zero overhead.</h2>
-                        <p className="mx-auto mt-3 max-w-xl text-base text-gray-500">From project idea to shipped work — without the setup tax.</p>
+                <section>
+                    <div className={cx(WRAP, 'pb-24 max-sm:pb-16')}>
+                        <Reveal className="trac-brand-gradient flex flex-wrap items-center gap-8 rounded-[20px] p-12 text-white max-sm:p-6">
+                            <div className="flex-[1_1_420px] max-sm:basis-full">
+                                <h2 className="text-[32px] font-semibold leading-10 tracking-tight max-sm:text-[26px] max-sm:leading-8">Works on its own, or with Meenits</h2>
+                                <p className="mt-3 max-w-[560px] text-pretty text-base text-white/85">Start tracking today. If you already use Meenits, connect once and every action item goes to the right board and the right person.</p>
+                            </div>
+                            <div className="flex flex-wrap gap-3">{start}<Button kind="glass" size="lg" href="https://meenits.app" external>Learn about Meenits</Button></div>
+                        </Reveal>
                     </div>
-                    <div className="grid gap-8 md:grid-cols-3">
-                        {HOW_IT_WORKS.map((step, i) => (
-                            <div key={step.number} className="relative rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-100">
-                                {/* connector line (desktop) */}
-                                {i < HOW_IT_WORKS.length - 1 && (
-                                    <div className="absolute -right-4 top-10 hidden h-0.5 w-8 md:block" style={{ background: "var(--trac-primary-100)" }} />
-                                )}
-                                <span className="mb-4 inline-block rounded-xl px-3 py-1 text-xs font-bold uppercase tracking-widest text-white" style={{ background: step.color }}>
-                                    {step.number}
-                                </span>
-                                <h3 className="text-lg font-bold" style={{ color: "var(--trac-ink)" }}>{step.title}</h3>
-                                <p className="mt-2 text-sm leading-relaxed text-gray-500">{step.body}</p>
+                </section>
+            </main>
+
+            <footer className="border-t border-line">
+                <div className={cx(WRAP, 'pb-8 pt-14')}>
+                    <div className="flex flex-wrap gap-10">
+                        <div className="flex-[2_1_280px]">
+                            <span className="inline-flex items-center gap-2 text-lg font-bold tracking-tight"><TracLogo size={28} />MeenitsTrac</span>
+                            <p className="mt-3 max-w-[280px] text-sm text-sub">A clean kanban tracker for projects and teams. Part of the Meenits suite.</p>
+                        </div>
+                        {FOOTER.map(([title, links]) => (
+                            <div key={title} className="flex-[1_1_150px]">
+                                <h3 className="mb-2 text-sm font-semibold">{title}</h3>
+                                {links.map(([label, href]) => <a key={label} href={href} className="block py-[7px] text-sm text-sub hover:text-ink max-sm:py-3">{label}</a>)}
                             </div>
                         ))}
                     </div>
+                    <p className="mt-10 border-t border-line pt-6 text-sm text-sub">© {new Date().getFullYear()} Meenits. All rights reserved.</p>
                 </div>
-
-                {/* ── FEATURES ── */}
-                <div className="border-t border-gray-100 bg-white">
-                    <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-                        <div className="mb-12 text-center">
-                            <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--trac-primary)" }}>Features</span>
-                            <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl" style={{ color: "var(--trac-ink)" }}>Everything you need to ship</h2>
-                            <p className="mx-auto mt-3 max-w-xl text-base text-gray-500">Kanban, reports, timelines, backlogs — and a direct line from your meetings to your task board.</p>
-                        </div>
-                        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                            {FEATURES.map((f) => (
-                                <div key={f.title} className="rounded-2xl bg-gray-50 p-7 ring-1 ring-gray-100 transition hover:shadow-md hover:-translate-y-0.5">
-                                    <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl" style={{ background: f.color }}>
-                                        <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={f.icon} />
-                                        </svg>
-                                    </div>
-                                    <h3 className="font-bold" style={{ color: "var(--trac-ink)" }}>{f.title}</h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-gray-500">{f.body}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                {/* ── WHO IS IT FOR ── */}
-                <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-                    <div className="mb-12 text-center">
-                        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--trac-primary)" }}>Who it's for</span>
-                        <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl" style={{ color: "var(--trac-ink)" }}>Built for how you actually work</h2>
-                    </div>
-                    <div className="grid gap-6 md:grid-cols-3">
-                        {USE_CASES.map((uc) => (
-                            <div key={uc.label} className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-gray-100 transition hover:shadow-md">
-                                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl trac-brand-gradient">
-                                    <svg className="h-5 w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={uc.icon} />
-                                    </svg>
-                                </div>
-                                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--trac-primary)" }}>{uc.label}</span>
-                                <h3 className="mt-1 text-base font-bold" style={{ color: "var(--trac-ink)" }}>{uc.headline}</h3>
-                                <p className="mt-2 text-sm leading-relaxed text-gray-500">{uc.body}</p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {/* ── MEENITS CONNECT BAND ── */}
-                <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
-                    <div className="rounded-2xl p-8 text-white trac-brand-gradient sm:flex sm:items-center sm:justify-between">
-                        <div className="max-w-lg">
-                            <h3 className="text-xl font-bold">Works on its own — or with Meenits.</h3>
-                            <p className="mt-2 text-sm leading-relaxed text-white/75">
-                                Sign up and start tracking today. Already use Meenits? Connect once and every meeting action item lands on the right board, assigned to the right person, automatically.
-                            </p>
-                        </div>
-                        <div className="mt-6 flex flex-col gap-3 sm:mt-0 sm:ml-8 sm:shrink-0">
-                            {!auth?.user && (
-                                <Link href={route("register")} className="rounded-lg bg-white px-6 py-3 text-center text-sm font-bold transition hover:bg-white/90" style={{ color: "var(--trac-primary-800)" }}>
-                                    Create your account
-                                </Link>
-                            )}
-                            <a href="https://meenits.app" target="_blank" rel="noopener" className="rounded-lg border border-white/30 bg-white/10 px-6 py-3 text-center text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20">
-                                Learn about Meenits →
-                            </a>
-                        </div>
-                    </div>
-                </div>
-
-                {/* ── FOOTER ── */}
-                <footer className="border-t border-gray-100 bg-white">
-                    <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-                        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-
-                            {/* Brand */}
-                            <div className="lg:col-span-1">
-                                <span className="inline-flex items-center gap-2">
-                                    <TracLogo size={28} />
-                                    <span className="text-lg font-bold tracking-tight" style={{ color: "var(--trac-ink)" }}>MeenitsTrac</span>
-                                </span>
-                                <p className="mt-3 text-sm leading-relaxed text-gray-500">
-                                    A clean kanban tracker for projects and teams. Part of the Meenits suite.
-                                </p>
-                                <div className="mt-5 flex gap-4">
-                                    <a href="https://twitter.com/meenitsapp" target="_blank" rel="noopener" className="text-gray-400 transition hover:text-gray-600" aria-label="Twitter">
-                                        <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.253 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z" /></svg>
-                                    </a>
-                                    <a href="https://linkedin.com/company/meenits" target="_blank" rel="noopener" className="text-gray-400 transition hover:text-gray-600" aria-label="LinkedIn">
-                                        <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" /></svg>
-                                    </a>
-                                </div>
-                            </div>
-
-                            {/* Product */}
-                            <div>
-                                <h4 className="mb-4 text-xs font-bold uppercase tracking-wider text-gray-400">Product</h4>
-                                <ul className="space-y-3 text-sm">
-                                    {[
-                                        { label: "Features", href: "#features", external: false },
-                                        { label: "How it works", href: "#how-it-works", external: false },
-                                        { label: "Pricing", href: "https://meenits.app/#pricing", external: true },
-                                        { label: "Dashboard", href: route("dashboard"), external: false },
-                                    ].map((l) => (
-                                        <li key={l.label}>
-                                            <a href={l.href} target={l.external ? "_blank" : undefined} rel={l.external ? "noopener" : undefined} className="text-gray-500 transition hover:text-gray-800">{l.label}</a>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-
-                            {/* The Meenits Suite */}
-                            <div>
-                                <h4 className="mb-4 text-xs font-bold uppercase tracking-wider text-gray-400">Meenits Suite</h4>
-                                <ul className="space-y-3 text-sm">
-                                    {[
-                                        { label: "Meenits (Personal)", href: "https://app.meenits.app" },
-                                        { label: "Meenits for Teams", href: "https://org.meenits.app" },
-                                        { label: "meenits.app", href: "https://meenits.app" },
-                                    ].map((l) => (
-                                        <li key={l.label}>
-                                            <a href={l.href} target="_blank" rel="noopener" className="text-gray-500 transition hover:text-gray-800">{l.label}</a>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-
-                            {/* Legal & Account */}
-                            <div>
-                                <h4 className="mb-4 text-xs font-bold uppercase tracking-wider text-gray-400">Company</h4>
-                                <ul className="space-y-3 text-sm">
-                                    {[
-                                        { label: "Privacy Policy", href: "https://meenits.app/privacy" },
-                                        { label: "Terms of Service", href: "https://meenits.app/terms" },
-                                        { label: "Sign up", href: route("register") },
-                                        { label: "Log in", href: route("login") },
-                                    ].map((l) => (
-                                        <li key={l.label}>
-                                            <a href={l.href} className="text-gray-500 transition hover:text-gray-800">{l.label}</a>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        </div>
-
-                        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gray-100 pt-8 sm:flex-row">
-                            <p className="text-sm text-gray-400">
-                                &copy; {new Date().getFullYear()} Meenits. All rights reserved.
-                            </p>
-                            <p className="text-sm text-gray-400">
-                                MeenitsTrac · part of the <a href="https://meenits.app" target="_blank" rel="noopener" className="transition hover:text-gray-600">Meenits suite</a>
-                            </p>
-                        </div>
-                    </div>
-                </footer>
-
-            </div>
-        </>
+            </footer>
+        </div>
+        </MotionConfig>
     );
 }
