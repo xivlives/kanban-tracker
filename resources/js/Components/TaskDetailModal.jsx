@@ -24,7 +24,7 @@ export default function TaskDetailModal({ task, users = [], labels = [], onClose
     });
     const set = (key) => (e) => setData(key, e.target.value);
     const meeting = fromMeeting(task) ? task.source_ref ?? {} : null;
-    const transcript = safeUrl(meeting?.meeting_url);
+    const meetingLink = safeUrl(task.meeting_link);
 
     // The title grows with its text instead of scrolling inside one line.
     useEffect(() => {
@@ -81,9 +81,9 @@ export default function TaskDetailModal({ task, users = [], labels = [], onClose
                                 <div className="text-[13px] leading-[18px] text-sub">From meeting</div>
                                 <div className="truncate text-sm font-medium">{meeting.meeting_title || 'A Meenits meeting'}</div>
                             </div>
-                            {transcript && (
-                                <a href={transcript} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-trac-800 hover:text-trac-950">
-                                    Transcript<ArrowUpRight size={15} aria-hidden />
+                            {meetingLink && (
+                                <a href={meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-trac-800 hover:text-trac-950">
+                                    Open meeting<ArrowUpRight size={15} aria-hidden />
                                 </a>
                             )}
                         </div>

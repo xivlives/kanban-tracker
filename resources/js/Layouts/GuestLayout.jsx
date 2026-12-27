@@ -13,7 +13,7 @@ export default function GuestLayout({ title, text, children }) {
                 <div inert aria-hidden="true" className="flex max-w-[400px] flex-col gap-3 max-lg:hidden">
                     <p className="rounded-[14px] rounded-bl bg-white/10 px-4 py-3.5 text-[15px] leading-[22px]">“Kemi, please send the revised quote by Friday.”</p>
                     <ArrowDown size={20} strokeWidth={2.2} className="self-center text-trac-lime" />
-                    <div className="text-ink"><TaskCard task={{ title: 'Send the revised quote', task_key: 'WEB-13', status: 'pending', source_app: 'MeenitsApp', assigned_user: { name: 'Kemi' } }} /></div>
+                    <div className="text-ink"><TaskCard task={{ title: 'Send the revised quote', task_key: 'WEB-13', status: 'pending', source_app: 'meenits', assigned_user: { name: 'Kemi' } }} /></div>
                 </div>
                 <div className="max-lg:hidden">
                     <p className="text-4xl font-semibold leading-[42px] tracking-tight">Track every task.<br />Close every loop.</p>

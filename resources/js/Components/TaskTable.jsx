@@ -14,7 +14,7 @@ export function TaskTitle({ task, onOpen, wrap }) {
             >
                 {task.title}
             </button>
-            {fromMeeting(task) && <MeetingMark />}
+            {fromMeeting(task) && <MeetingMark title={task.source_ref?.meeting_title} />}
         </span>
     );
 }

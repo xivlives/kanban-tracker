@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -196,5 +197,35 @@ class TracSyncMappingTest extends TestCase
         $this->assertSame('2027-01-09', $task->due_date->toDateString());
         $this->assertNull($task->assigned_to);
         $this->assertFalse($team->fresh()->hasMember($helper));
+    }
+
+    public function test_a_task_keeps_its_meeting_link_and_the_name_said_in_the_meeting(): void
+    {
+        config(['services.meenits.url' => 'https://meenits.test']);
+        $this->connector();
+
+        $this->postJson('/api/tasks/bulk', ['tasks' => [
+            ['title' => 'Named', 'description' => 'Two pages.', 'external_id' => 'm:1', 'assignee_name' => 'Ngozi',
+                'source_ref' => ['meeting_id' => 7, 'meeting_url' => 'https://meenits.test/open/meeting/7?x=1']],
+            ['title' => 'Older', 'external_id' => 'm:2', 'source_ref' => ['meeting_id' => 8]],
+        ]])->assertCreated();
+
+        $named = Task::where('external_id', 'm:1')->first();
+        $this->assertNull($named->assigned_to);
+        $this->assertSame("For: Ngozi\n\nTwo pages.", $named->description);
+        $this->assertSame('https://meenits.test/open/meeting/7?x=1', $named->toArray()['meeting_link']);
+
+        $older = Task::where('external_id', 'm:2')->first();
+        $this->assertNull($older->description);
+        $this->assertSame('https://meenits.test/open/meeting/8', $older->meeting_link);
+
+        // The board shows the "From meeting" tag for this source.
+        $this->assertSame('meenits', $older->source_app);
+        $this->assertStringContainsString("source_app === 'meenits'", file_get_contents(resource_path('js/lib/tasks.js')));
+    }
+
+    public function test_a_task_typed_by_hand_has_no_meeting_link(): void
+    {
+        $this->assertNull((new Task(['title' => 'Mine']))->meeting_link);
     }
 }

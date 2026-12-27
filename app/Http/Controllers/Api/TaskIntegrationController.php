@@ -113,14 +113,21 @@ class TaskIntegrationController extends Controller
             $assignee = $this->resolveAssignee($team, $t, $teamMembers);
             $assignedTo = $assignee?->id;
 
-            if (! $assignee && ! empty($t['assignee_email'])) {
-                $sourceRef['assignee_email'] = $t['assignee_email'];
+            $description = $t['description'] ?? null;
+
+            if (! $assignee && (! empty($t['assignee_email']) || ! empty($t['assignee_name']))) {
+                $sourceRef['assignee_email'] = $t['assignee_email'] ?? null;
                 $sourceRef['assignee_name'] = $t['assignee_name'] ?? null;
+
+                // Nobody here to give it to, so say on the task who the meeting named.
+                if (! empty($t['assignee_name'])) {
+                    $description = trim("For: {$t['assignee_name']}\n\n{$description}");
+                }
             }
 
             $attrs = [
                 'title' => $t['title'],
-                'description' => $t['description'] ?? null,
+                'description' => $description,
                 'status' => $t['status'] ?? 'pending',
                 'due_date' => $t['due_date'] ?? null,
                 'assigned_to' => $assignedTo,

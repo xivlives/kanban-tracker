@@ -9,7 +9,7 @@ export function TaskCard({ task, className, titleClass, children }) {
     const meeting = fromMeeting(task);
     return (
         <div className={cx('flex flex-col gap-2.5 rounded-xl border bg-white p-3.5 text-left', className ?? 'border-line shadow-xs')}>
-            {(task.label || meeting) && <div className="flex flex-wrap gap-1.5"><LabelBadge label={task.label} />{meeting && <MeetingBadge />}</div>}
+            {(task.label || meeting) && <div className="flex flex-wrap gap-1.5"><LabelBadge label={task.label} />{meeting && <MeetingBadge title={task.source_ref?.meeting_title} />}</div>}
             {children ?? <div className={cx('break-words text-sm font-medium', done && 'text-sub', titleClass)}>{task.title}</div>}
             <div className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                 <span className="font-medium text-sub">{task.task_key}</span>

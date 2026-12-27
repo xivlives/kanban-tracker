@@ -52,6 +52,8 @@ return [
         'password_client_id' => env('MEENITS_PASSWORD_GRANT_CLIENT_ID'),
         'password_client_secret' => env('MEENITS_PASSWORD_GRANT_CLIENT_SECRET'),
         'redirect' => env('MEENITS_REDIRECT_URI', 'https://trac.meenits.app/auth/meenits/callback'),
+        // Where Meenits itself opens: the same place people sign in.
+        'url' => preg_replace('#/oauth/authorize/?$#', '', env('MEENITS_AUTHORIZE_URL', 'https://app.meenits.app/oauth/authorize')),
         'authorize_url' => env('MEENITS_AUTHORIZE_URL', 'https://app.meenits.app/oauth/authorize'),
         'token_url' => env('MEENITS_TOKEN_URL', 'https://app.meenits.app/oauth/token'),
         'userinfo_url' => env('MEENITS_USERINFO_URL', 'https://app.meenits.app/api/user'),

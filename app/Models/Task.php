@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -30,6 +31,26 @@ class Task extends Model
         'source_ref' => 'array',
         'sort_order' => 'integer',
     ];
+
+    protected $appends = ['meeting_link'];
+
+    /**
+     * Where the meeting behind this task opens in Meenits. Tasks sent before the
+     * link came along still carry the meeting's id, which is all the address needs.
+     */
+    protected function meetingLink(): Attribute
+    {
+        return Attribute::get(function () {
+            if ($this->source_app !== 'meenits') {
+                return null;
+            }
+
+            $id = $this->source_ref['meeting_id'] ?? null;
+
+            return $this->source_ref['meeting_url']
+                ?? (is_numeric($id) ? config('services.meenits.url').'/open/meeting/'.(int) $id : null);
+        });
+    }
 
     /**
      * Auto-generate a human-readable task_key on creation (e.g. PRJ-001).

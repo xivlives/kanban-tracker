@@ -202,13 +202,14 @@ export function LabelBadge({ label }) {
     return <Badge bg={bg} color={color}>{label}</Badge>;
 }
 
-export const MeetingBadge = () => (
-    <span className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md bg-trac-lime pl-1.5 pr-2 text-xs font-medium text-trac-950">
+const meetingHint = (title) => (title ? `From the meeting: ${title}` : 'From a Meenits meeting');
+export const MeetingBadge = ({ title }) => (
+    <span title={meetingHint(title)} className="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-md bg-trac-lime pl-1.5 pr-2 text-xs font-medium text-trac-950">
         <Zap size={12} strokeWidth={2.2} aria-hidden />From meeting
     </span>
 );
-export const MeetingMark = () => (
-    <span role="img" aria-label="From a Meenits meeting" title="From a Meenits meeting" className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-md bg-trac-lime text-trac-950">
+export const MeetingMark = ({ title }) => (
+    <span role="img" aria-label={meetingHint(title)} title={meetingHint(title)} className="inline-flex h-5 w-5 flex-none items-center justify-center rounded-md bg-trac-lime text-trac-950">
         <Zap size={12} strokeWidth={2.2} aria-hidden />
     </span>
 );

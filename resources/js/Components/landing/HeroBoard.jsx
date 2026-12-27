@@ -7,7 +7,7 @@ import { Avatar, cx, Tile } from '@/Components/ui';
 import { statusOf } from '@/lib/tasks';
 
 export const sample = (title, task_key, label, who, more = {}) => ({ title, task_key, label, assigned_user: { name: who }, ...more });
-export const meeting = { source_app: 'MeenitsApp' };
+export const meeting = { source_app: 'meenits' };
 
 const START = {
     pending: [

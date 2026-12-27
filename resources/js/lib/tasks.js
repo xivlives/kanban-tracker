@@ -104,8 +104,8 @@ export function ago(value) {
     return longDay(value);
 }
 
-/** Tasks from a meeting carry this source. */
-export const fromMeeting = (task) => task.source_app === 'MeenitsApp';
+/** Tasks sent over from a Meenits meeting carry this source (see TaskIntegrationController). */
+export const fromMeeting = (task) => task.source_app === 'meenits';
 
 export function matchesTask(task, { search = '', assignee = '', label = '', priority = '', status = '', project = '' }) {
     const q = search.trim().toLowerCase();
