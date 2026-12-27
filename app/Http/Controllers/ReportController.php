@@ -13,6 +13,7 @@ class ReportController extends Controller
     public function index(): Response
     {
         $reports = Report::with('project')
+            ->whereHas('project') // applies the project's team scope
             ->orderBy('last_generated_at', 'desc')
             ->get()
             ->groupBy('project_id')
@@ -27,6 +28,6 @@ class ReportController extends Controller
     {
         GenerateReportJob::dispatch();
 
-        return back()->with('success', 'Report generation job has been queued.');
+        return back()->with('success', 'Your reports are being updated. This can take a moment.');
     }
 }
