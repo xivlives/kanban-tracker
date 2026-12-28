@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { CalendarDays, ChartGantt, ChevronDown, ChevronRight, Inbox, LayoutDashboard, List, Plus, SquareKanban, Target } from 'lucide-react';
+import { CalendarDays, ChartGantt, ChevronDown, ChevronRight, Inbox, LayoutDashboard, List, Plus, Settings2, SquareKanban, Target } from 'lucide-react';
 import SidebarLayout from '@/Layouts/SidebarLayout';
+import BoardSettingsModal from '@/Components/BoardSettingsModal';
 import useTaskDialogs from '@/Components/useTaskDialogs';
-import { Avatars, Button, cx, Tile, Tools } from '@/Components/ui';
+import { Avatars, Button, cx, IconButton, Tile, Tools } from '@/Components/ui';
 import { boardColor } from '@/lib/tasks';
 
 const TABS = [
@@ -37,8 +39,9 @@ function ViewPicker({ tab, board }) {
  * `tools` are the search and filters ({ search, onSearch, filters }); `children` receives { create, open, play }.
  */
 export default function BoardLayout({ tab, tools, bodyClass, fill = false, children }) {
-    const { board, project, users = [], labels = [] } = usePage().props;
+    const { board, project, projects = [], users = [], labels = [] } = usePage().props;
     const { create, open, play, dialogs } = useTaskDialogs({ board, users, labels });
+    const [settings, setSettings] = useState(false);
     const label = TABS.find((t) => t.id === tab).label;
     const { tasks_count: total = 0, done_tasks_count: done = 0 } = board;
 
@@ -58,6 +61,7 @@ export default function BoardLayout({ tab, tools, bodyClass, fill = false, child
                     <p className="text-sm text-sub">{total ? `${done} of ${total} tasks done` : 'No tasks yet'}</p>
                 </div>
                 <span className="mr-1 max-lg:hidden"><Avatars people={users} size={32} /></span>
+                <span className="max-lg:hidden"><IconButton icon={Settings2} label="Board settings" onClick={() => setSettings(true)} className="btn btn-stroke h-9 w-9" /></span>
                 <span className="max-lg:hidden"><Button icon={Plus} onClick={() => create()}>Create task</Button></span>
             </div>
             <nav aria-label="Board views" className="scrollbar-none mt-2.5 flex gap-6 overflow-x-auto max-lg:hidden">
@@ -80,6 +84,7 @@ export default function BoardLayout({ tab, tools, bodyClass, fill = false, child
             {tools && <div className="max-lg:hidden"><Tools {...tools} /></div>}
             {typeof children === 'function' ? children({ create, open, play }) : children}
             {dialogs}
+            {settings && <BoardSettingsModal show board={board} projects={projects} onClose={() => setSettings(false)} />}
         </SidebarLayout>
     );
 }

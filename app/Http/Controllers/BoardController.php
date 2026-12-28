@@ -33,6 +33,8 @@ class BoardController extends Controller
             // The container, for the breadcrumb. Null only for a board the backfill
             // could not file, which the UI shows as "Unfiled".
             'project' => $board->project?->withoutRelations(),
+            // Every project the board could be moved into — its own team's only.
+            'projects' => $board->team->projects()->orderBy('name')->get(['id', 'name']),
             // Only people in the board's team can be given its tasks.
             'users' => $board->team->users()->get(['users.id', 'users.name', 'users.email']),
             'labels' => $board->tasks()->whereNotNull('label')->distinct()->pluck('label')->sort()->values(),

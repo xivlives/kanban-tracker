@@ -95,6 +95,32 @@ class PagesTest extends TestCase
         $this->assertDatabaseMissing('tasks', ['id' => $task->id]);
     }
 
+    public function test_a_board_can_be_moved_to_another_project(): void
+    {
+        $team = $this->user->currentTeam();
+        $emr = $team->projects()->create(['name' => 'EMR', 'user_id' => $this->user->id]);
+
+        $this->put(route('boards.update', $this->board), [
+            'name' => $this->board->name,
+            'project_id' => $emr->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('boards', ['id' => $this->board->id, 'project_id' => $emr->id]);
+    }
+
+    public function test_a_board_cannot_be_moved_into_another_teams_project(): void
+    {
+        $other = User::factory()->create();
+        $theirs = Team::createPersonalFor($other)->projects()->create(['name' => 'Theirs', 'user_id' => $other->id]);
+
+        $this->put(route('boards.update', $this->board), [
+            'name' => $this->board->name,
+            'project_id' => $theirs->id,
+        ])->assertNotFound();
+
+        $this->assertDatabaseHas('boards', ['id' => $this->board->id, 'project_id' => $this->project->id]);
+    }
+
     public function test_reports_show_only_the_users_own_projects(): void
     {
         $other = User::factory()->create();
