@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Project;
+use App\Models\Board;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
@@ -46,9 +46,9 @@ class TracSyncMappingTest extends TestCase
         $this->assertSame('Acme Inc', $team->name);
         $this->assertTrue($team->hasMember($connector), 'connector should own the provisioned team');
 
-        $project = Project::withoutGlobalScope('team')->where('team_id', $team->id)->first();
-        $this->assertNotNull($project);
-        $this->assertDatabaseHas('tasks', ['title' => 'Ship it', 'project_id' => $project->id]);
+        $board = Board::withoutGlobalScope('team')->where('team_id', $team->id)->first();
+        $this->assertNotNull($board);
+        $this->assertDatabaseHas('tasks', ['title' => 'Ship it', 'board_id' => $board->id]);
 
         // Idempotent on the org uuid: a second push reuses the same team.
         $this->postJson('/api/tasks/bulk', [
@@ -72,9 +72,9 @@ class TracSyncMappingTest extends TestCase
         // No team got tagged with the personal org uuid.
         $this->assertNull(Team::where('meenits_org_uuid', 'PER-abc')->first());
 
-        $project = Project::withoutGlobalScope('team')->where('team_id', $personalTeam->id)->first();
-        $this->assertNotNull($project);
-        $this->assertDatabaseHas('tasks', ['title' => 'Personal task', 'project_id' => $project->id]);
+        $board = Board::withoutGlobalScope('team')->where('team_id', $personalTeam->id)->first();
+        $this->assertNotNull($board);
+        $this->assertDatabaseHas('tasks', ['title' => 'Personal task', 'board_id' => $board->id]);
     }
 
     public function test_assignee_matched_by_meenits_identity_is_added_to_the_team_and_assigned(): void
@@ -106,9 +106,9 @@ class TracSyncMappingTest extends TestCase
             'tasks' => [['title' => 'Legacy', 'external_id' => 'meenits:actionitem:5']],
         ])->assertCreated();
 
-        $project = Project::withoutGlobalScope('team')->where('team_id', $personalTeam->id)->first();
-        $this->assertNotNull($project);
-        $this->assertDatabaseHas('tasks', ['title' => 'Legacy', 'project_id' => $project->id]);
+        $board = Board::withoutGlobalScope('team')->where('team_id', $personalTeam->id)->first();
+        $this->assertNotNull($board);
+        $this->assertDatabaseHas('tasks', ['title' => 'Legacy', 'board_id' => $board->id]);
     }
 
     // ── Part 2: identity-routed push over the platform service credential ──
@@ -144,9 +144,9 @@ class TracSyncMappingTest extends TestCase
             'tasks' => [['title' => 'P', 'external_id' => 'e8']],
         ])->assertCreated();
 
-        $project = Project::withoutGlobalScope('team')->where('team_id', $ownerTeam->id)->first();
-        $this->assertNotNull($project);
-        $this->assertDatabaseHas('tasks', ['title' => 'P', 'project_id' => $project->id]);
+        $board = Board::withoutGlobalScope('team')->where('team_id', $ownerTeam->id)->first();
+        $this->assertNotNull($board);
+        $this->assertDatabaseHas('tasks', ['title' => 'P', 'board_id' => $board->id]);
     }
 
     public function test_personal_push_for_a_user_without_a_trac_account_is_skipped(): void

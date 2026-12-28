@@ -5,7 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\BoardController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TeamController;
@@ -73,14 +73,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('team/invitations/{invitation}', [TeamInvitationController::class, 'destroy'])->name('team.invitations.destroy');
 
     // Projects
-    Route::resource('projects', ProjectController::class);
+    // URIs and route names still say "projects"; they point at boards and are
+    // renamed in the UI pass. The route parameter is {board} so implicit binding
+    // resolves against App\Models\Board.
+    Route::resource('projects', BoardController::class)->parameters(['projects' => 'board']);
     // Project-scoped views (Jira-style tabs): Summary · Timeline · Board · Calendar · List · Goals
-    Route::get('projects/{project}/summary', [ProjectController::class, 'summary'])->name('projects.summary');
-    Route::get('projects/{project}/timeline', [ProjectController::class, 'timeline'])->name('projects.timeline');
-    Route::get('projects/{project}/backlog', [ProjectController::class, 'backlog'])->name('projects.backlog');
-    Route::get('projects/{project}/calendar', [ProjectController::class, 'calendar'])->name('projects.calendar');
-    Route::get('projects/{project}/list', [ProjectController::class, 'list'])->name('projects.list');
-    Route::get('projects/{project}/goals', [ProjectController::class, 'goals'])->name('projects.goals');
+    Route::get('projects/{board}/summary', [BoardController::class, 'summary'])->name('projects.summary');
+    Route::get('projects/{board}/timeline', [BoardController::class, 'timeline'])->name('projects.timeline');
+    Route::get('projects/{board}/backlog', [BoardController::class, 'backlog'])->name('projects.backlog');
+    Route::get('projects/{board}/calendar', [BoardController::class, 'calendar'])->name('projects.calendar');
+    Route::get('projects/{board}/list', [BoardController::class, 'list'])->name('projects.list');
+    Route::get('projects/{board}/goals', [BoardController::class, 'goals'])->name('projects.goals');
     
     // Tasks
     Route::post('tasks', [TaskController::class, 'store'])->name('tasks.store');

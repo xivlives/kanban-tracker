@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
+/**
+ * A project: the container a team groups its boards under. It holds no tasks of
+ * its own — a board does that. Before the 2026_12_28 migration this model was
+ * the task list itself; that is now App\Models\Board.
+ */
 class Project extends Model
 {
     use HasFactory;
@@ -18,13 +23,7 @@ class Project extends Model
         'description',
     ];
 
-    /**
-     * Global scope (security chokepoint): a user can only ever query projects
-     * belonging to a team they're a member of. Applied on every authenticated
-     * web request — so route-model binding, relations and ad-hoc queries are
-     * all team-bounded automatically. Skipped when no web user is authenticated
-     * (e.g. the token API / queue jobs), which scope by team explicitly instead.
-     */
+    /** Same chokepoint as Board: never reachable outside the user's teams. */
     protected static function booted(): void
     {
         static::addGlobalScope('team', function (Builder $query) {
@@ -44,18 +43,13 @@ class Project extends Model
         return $this->belongsTo(Team::class);
     }
 
+    public function boards()
+    {
+        return $this->hasMany(Board::class);
+    }
+
     public function tasks()
     {
-        return $this->hasMany(Task::class);
-    }
-
-    public function reports()
-    {
-        return $this->hasMany(Report::class);
-    }
-
-    public function latestReport()
-    {
-        return $this->hasOne(Report::class)->latestOfMany('last_generated_at');
+        return $this->hasManyThrough(Task::class, Board::class);
     }
 }

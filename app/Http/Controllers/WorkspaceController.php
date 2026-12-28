@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Project;
+use App\Models\Board;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -31,18 +31,18 @@ class WorkspaceController extends Controller
     /**
      * The link Meenits gives people for a meeting's board. Someone opening their
      * organisation's board for the first time has no seat on its Trac team yet, so a
-     * plain project link would be a "not found" page. Same gate as join().
+     * plain board link would be a "not found" page. Same gate as join().
      */
     public function openBoard(Request $request, int $board): RedirectResponse
     {
         $user = $request->user();
-        $project = Project::withoutGlobalScope('team')->with('team')->find($board);
-        $team = $project?->team;
+        $model = Board::withoutGlobalScope('team')->with('team')->find($board);
+        $team = $model?->team;
 
         if ($team && $user->belongsToTeam($team)) {
             session(['current_team_id' => $team->id]);
 
-            return redirect()->route('projects.show', $project->id);
+            return redirect()->route('projects.show', $model->id);
         }
 
         $org = $team?->meenits_org_uuid ? $this->meenitsOrg($team->meenits_org_uuid) : null;
@@ -50,7 +50,7 @@ class WorkspaceController extends Controller
         if ($org) {
             $this->takeSeat($user, $org);
 
-            return redirect()->route('projects.show', $project->id);
+            return redirect()->route('projects.show', $model->id);
         }
 
         return redirect()->route('dashboard')->with('error', "You don't have access to that board. Ask a workspace admin to add you.");

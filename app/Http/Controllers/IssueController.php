@@ -17,10 +17,10 @@ class IssueController extends Controller
     public function index(Request $request): Response
     {
         $team = $request->user()->currentTeam();
-        $projectIds = $team ? $team->projects()->pluck('id') : collect();
+        $boardIds = $team ? $team->boards()->pluck('id') : collect();
 
-        $query = Task::whereIn('project_id', $projectIds)
-            ->with(['project:id,name', 'assignedUser:id,name']);
+        $query = Task::whereIn('board_id', $boardIds)
+            ->with(['board:id,name', 'assignedUser:id,name']);
 
         // Filters
         if ($request->filled('status')) {
@@ -38,7 +38,7 @@ class IssueController extends Controller
                 : $query->where('assigned_to', $request->input('assigned_to'));
         }
         if ($request->filled('project_id')) {
-            $query->where('project_id', $request->input('project_id'));
+            $query->where('board_id', $request->input('project_id'));
         }
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -51,14 +51,14 @@ class IssueController extends Controller
         $tasks = $query->orderBy('created_at', 'desc')->paginate(50)->withQueryString();
 
         // Filter options
-        $labels = Task::whereIn('project_id', $projectIds)
+        $labels = Task::whereIn('board_id', $boardIds)
             ->whereNotNull('label')
             ->distinct()
             ->pluck('label')
             ->sort()
             ->values();
 
-        $projects = $team ? $team->projects()->get(['id', 'name']) : collect();
+        $boards = $team ? $team->boards()->get(['id', 'name']) : collect();
 
         // Assignee filter options = the current team's members.
         $users = $team ? $team->users()->get(['users.id', 'users.name']) : collect();
@@ -66,7 +66,7 @@ class IssueController extends Controller
         return Inertia::render('Issues/Index', [
             'tasks'    => $tasks,
             'labels'   => $labels,
-            'projects' => $projects,
+            'projects' => $boards,
             'users'    => $users,
             'filters'  => $request->only(['status', 'label', 'priority', 'assigned_to', 'project_id', 'search']),
         ]);

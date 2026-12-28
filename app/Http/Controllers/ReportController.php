@@ -12,12 +12,12 @@ class ReportController extends Controller
 {
     public function index(): Response
     {
-        $reports = Report::with('project')
-            ->whereHas('project') // applies the project's team scope
+        $reports = Report::with('board')
+            ->whereHas('board') // applies the board's team scope
             ->orderBy('last_generated_at', 'desc')
             ->get()
-            ->groupBy('project_id')
-            ->map(fn($projectReports) => $projectReports->first());
+            ->groupBy('board_id')
+            ->map(fn($boardReports) => $boardReports->first());
 
         return Inertia::render('Reports/Index', [
             'reports' => $reports->values(),

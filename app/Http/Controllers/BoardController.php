@@ -2,55 +2,62 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Project;
+use App\Models\Board;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class ProjectController extends Controller
+/**
+ * A board: one kanban list of tasks, inside a project.
+ *
+ * Was ProjectController until the 2026_12_28 split. The Inertia page names and
+ * prop keys below still say "project" — they are renamed in the UI pass, along
+ * with the routes, so that this change stays database-and-models only.
+ */
+class BoardController extends Controller
 {
     /**
-     * What the header, the filters and the task dialogs need on every project view.
+     * What the header, the filters and the task dialogs need on every board view.
      *
      * @return array<string, mixed>
      */
-    private function shared(Project $project): array
+    private function shared(Board $board): array
     {
-        $project->loadCount(['tasks', 'tasks as done_tasks_count' => fn ($query) => $query->where('status', 'done')]);
+        $board->loadCount(['tasks', 'tasks as done_tasks_count' => fn ($query) => $query->where('status', 'done')]);
 
         return [
             // Without the relation, so the page is not sent the whole team record.
-            'project' => $project->withoutRelations(),
-            // Only people in the project's team can be given its tasks.
-            'users' => $project->team->users()->get(['users.id', 'users.name', 'users.email']),
-            'labels' => $project->tasks()->whereNotNull('label')->distinct()->pluck('label')->sort()->values(),
+            'project' => $board->withoutRelations(),
+            // Only people in the board's team can be given its tasks.
+            'users' => $board->team->users()->get(['users.id', 'users.name', 'users.email']),
+            'labels' => $board->tasks()->whereNotNull('label')->distinct()->pluck('label')->sort()->values(),
         ];
     }
 
     public function index(Request $request): Response
     {
         $team = $request->user()->currentTeam();
-        $projects = $team ? $team->projects()->withCount('tasks')->get() : collect();
+        $boards = $team ? $team->boards()->withCount('tasks')->get() : collect();
 
         return Inertia::render('Projects/Index', [
-            'projects' => $projects,
+            'projects' => $boards,
         ]);
     }
 
-    public function show(Project $project): Response
+    public function show(Board $board): Response
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        $tasks = $project->tasks()
+        $tasks = $board->tasks()
             ->with('assignedUser')
             ->orderBy('sort_order', 'asc')
             ->get()
             ->groupBy('status');
 
         return Inertia::render('Projects/Show', [
-            ...$this->shared($project),
+            ...$this->shared($board),
             'tasks' => [
                 'pending'     => $tasks->get('pending', collect())->values(),
                 'in-progress' => $tasks->get('in-progress', collect())->values(),
@@ -60,12 +67,12 @@ class ProjectController extends Controller
         ]);
     }
 
-    /** Summary: project overview — counts, progress, breakdowns, recent activity. */
-    public function summary(Project $project): Response
+    /** Summary: board overview — counts, progress, breakdowns, recent activity. */
+    public function summary(Board $board): Response
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        $tasks = $project->tasks()->with('assignedUser')->get();
+        $tasks = $board->tasks()->with('assignedUser')->get();
 
         $byStatus = $tasks->groupBy('status')->map->count();
         $byPriority = $tasks->groupBy('priority')->map->count();
@@ -73,7 +80,7 @@ class ProjectController extends Controller
         $done = (int) ($byStatus['done'] ?? 0);
 
         return Inertia::render('Projects/Summary', [
-            ...$this->shared($project),
+            ...$this->shared($board),
             'stats' => [
                 'total' => $tasks->count(),
                 'done' => $done,
@@ -91,24 +98,24 @@ class ProjectController extends Controller
     }
 
     /** Timeline (roadmap) — backed by due/created dates. */
-    public function timeline(Project $project): Response
+    public function timeline(Board $board): Response
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        $tasks = $project->tasks()->with('assignedUser')->orderBy('due_date')->get();
+        $tasks = $board->tasks()->with('assignedUser')->orderBy('due_date')->get();
 
         return Inertia::render('Projects/Timeline', [
-            ...$this->shared($project),
+            ...$this->shared($board),
             'tasks' => $tasks,
         ]);
     }
 
     /** Backlog: everything not yet Done, prioritised. */
-    public function backlog(Project $project): Response
+    public function backlog(Board $board): Response
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        $tasks = $project->tasks()
+        $tasks = $board->tasks()
             ->with('assignedUser')
             ->where('status', '!=', 'done')
             ->orderByRaw("FIELD(priority,'urgent','high','medium','low')")
@@ -116,51 +123,51 @@ class ProjectController extends Controller
             ->get();
 
         return Inertia::render('Projects/Backlog', [
-            ...$this->shared($project),
+            ...$this->shared($board),
             'tasks' => $tasks,
         ]);
     }
 
     /** Calendar: tasks by due date; tasks without one are listed beside the month. */
-    public function calendar(Project $project): Response
+    public function calendar(Board $board): Response
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        $tasks = $project->tasks()
+        $tasks = $board->tasks()
             ->with('assignedUser')
             ->orderBy('due_date')
             ->get();
 
         return Inertia::render('Projects/Calendar', [
-            ...$this->shared($project),
+            ...$this->shared($board),
             'tasks' => $tasks,
         ]);
     }
 
-    /** Flat list (table) of every task in the project. */
-    public function list(Project $project): Response
+    /** Flat list (table) of every task on the board. */
+    public function list(Board $board): Response
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        $tasks = $project->tasks()
+        $tasks = $board->tasks()
             ->with('assignedUser')
             ->orderByRaw("FIELD(status,'pending','in-progress','in-review','done')")
             ->orderBy('sort_order')
             ->get();
 
         return Inertia::render('Projects/List', [
-            ...$this->shared($project),
+            ...$this->shared($board),
             'tasks' => $tasks,
         ]);
     }
 
     /** Goals — placeholder until a goals model exists. */
-    public function goals(Project $project): Response
+    public function goals(Board $board): Response
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
         return Inertia::render('Projects/Goals', [
-            ...$this->shared($project),
+            ...$this->shared($board),
         ]);
     }
 
@@ -172,35 +179,35 @@ class ProjectController extends Controller
         ]);
 
         $team = $request->user()->currentTeam();
-        $project = $team->projects()->create(array_merge($validated, [
+        $board = $team->boards()->create(array_merge($validated, [
             'user_id' => $request->user()->id,
         ]));
 
-        return redirect()->route('projects.show', $project)
-            ->with('success', 'Project created');
+        return redirect()->route('projects.show', $board)
+            ->with('success', 'Board created');
     }
 
-    public function update(Request $request, Project $project): RedirectResponse
+    public function update(Request $request, Board $board): RedirectResponse
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
         ]);
 
-        $project->update($validated);
+        $board->update($validated);
 
-        return back()->with('success', 'Project updated');
+        return back()->with('success', 'Board updated');
     }
 
-    public function destroy(Project $project): RedirectResponse
+    public function destroy(Board $board): RedirectResponse
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        $project->delete();
+        $board->delete();
 
         return redirect()->route('dashboard')
-            ->with('success', 'Project deleted');
+            ->with('success', 'Board deleted');
     }
 }

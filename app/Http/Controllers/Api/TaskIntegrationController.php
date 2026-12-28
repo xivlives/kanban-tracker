@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Board;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\Team;
@@ -22,7 +23,11 @@ use Illuminate\Http\Request;
  */
 class TaskIntegrationController extends Controller
 {
+    /** The board a push lands on when the caller names none. */
     private const DEFAULT_PROJECT = 'Action Items from Meenits';
+
+    /** The project that board is filed under. */
+    private const DEFAULT_PROJECT_CONTAINER = 'Meenits meetings';
 
     /** Identify the token owner — used by MeenitsApp to validate a pasted token. */
     public function me(Request $request): JsonResponse
@@ -82,10 +87,19 @@ class TaskIntegrationController extends Controller
             ], 200);
         }
 
-        // The Project 'team' global scope keys off the web guard, which is absent on a
-        // token request, so we bypass it explicitly.
+        // The 'team' global scope keys off the web guard, which is absent on a token
+        // request, so we bypass it explicitly on both lookups.
+        //
+        // Until the handoff screen ships, a push still lands in one bucket board per
+        // team rather than a board per meeting; the board is filed under the team's
+        // catch-all project so the hierarchy holds.
         $project = Project::withoutGlobalScope('team')->firstOrCreate(
-            ['team_id' => $team->id, 'name' => $data['project'] ?? self::DEFAULT_PROJECT],
+            ['team_id' => $team->id, 'name' => self::DEFAULT_PROJECT_CONTAINER],
+            ['user_id' => $tokenUser->id, 'description' => 'Boards that arrived from Meenits.'],
+        );
+
+        $board = Board::withoutGlobalScope('team')->firstOrCreate(
+            ['team_id' => $team->id, 'project_id' => $project->id, 'name' => $data['project'] ?? self::DEFAULT_PROJECT],
             ['user_id' => $tokenUser->id, 'description' => 'Action items synced from your Meenits meetings.'],
         );
 
@@ -97,7 +111,7 @@ class TaskIntegrationController extends Controller
             // Already on the board: keep the column, date, person and title people gave it
             // here. Checked before the assignee so a repeat can't re-add someone to the team.
             $existing = ! empty($t['external_id'])
-                ? Task::where('project_id', $project->id)->where('external_id', $t['external_id'])->first()
+                ? Task::where('board_id', $board->id)->where('external_id', $t['external_id'])->first()
                 : null;
 
             if ($existing) {
@@ -136,13 +150,13 @@ class TaskIntegrationController extends Controller
                 'external_id' => $t['external_id'] ?? null,
             ];
 
-            $task = $project->tasks()->create($attrs);
+            $task = $board->tasks()->create($attrs);
             $results[] = ['id' => $task->id, 'action' => 'created', 'external_id' => $task->external_id];
         }
 
         return response()->json([
-            'project' => ['id' => $project->id, 'name' => $project->name],
-            'board_url' => route('boards.open', $project->id),
+            'project' => ['id' => $board->id, 'name' => $board->name],
+            'board_url' => route('boards.open', $board->id),
             'tasks' => $results,
             'count' => count($results),
         ], 201);

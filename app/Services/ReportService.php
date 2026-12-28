@@ -2,20 +2,20 @@
 
 namespace App\Services;
 
-use App\Models\Project;
+use App\Models\Board;
 use App\Models\Report;
 use Illuminate\Support\Facades\Log;
 
 class ReportService
 {
-    public function generateReportForProject(Project $project): Report
+    public function generateReportForBoard(Board $board): Report
     {
-        Log::info('Generating report for project', ['project_id' => $project->id]);
+        Log::info('Generating report for board', ['board_id' => $board->id]);
         
-        $taskStats = $this->aggregateTaskStats($project);
+        $taskStats = $this->aggregateTaskStats($board);
         
         $report = Report::updateOrCreate(
-            ['project_id' => $project->id],
+            ['board_id' => $board->id],
             [
                 'total_tasks' => $taskStats['total'],
                 'completed_tasks' => $taskStats['completed'],
@@ -26,7 +26,7 @@ class ReportService
         );
         
         Log::info('Report generated successfully', [
-            'project_id' => $project->id,
+            'board_id' => $board->id,
             'report_id' => $report->id,
             'stats' => $taskStats
         ]);
@@ -36,13 +36,13 @@ class ReportService
 
     public function generateAllReports(): array
     {
-        Log::info('Generating reports for all projects');
+        Log::info('Generating reports for all boards');
         
-        $projects = Project::all();
+        $boards = Board::all();
         $reports = [];
         
-        foreach ($projects as $project) {
-            $reports[] = $this->generateReportForProject($project);
+        foreach ($boards as $board) {
+            $reports[] = $this->generateReportForBoard($board);
         }
         
         Log::info('All reports generated successfully', ['count' => count($reports)]);
@@ -50,9 +50,9 @@ class ReportService
         return $reports;
     }
 
-    protected function aggregateTaskStats(Project $project): array
+    protected function aggregateTaskStats(Board $board): array
     {
-        $tasks = $project->tasks;
+        $tasks = $board->tasks;
         
         return [
             'total' => $tasks->count(),

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Project;
+use App\Models\Board;
 use App\Models\Report;
 use App\Models\Team;
 use App\Models\User;
@@ -19,7 +19,7 @@ class PagesTest extends TestCase
 
     private User $user;
 
-    private Project $project;
+    private Board $board;
 
     protected function setUp(): void
     {
@@ -34,7 +34,7 @@ class PagesTest extends TestCase
 
         $this->user = User::factory()->create();
         $team = Team::createPersonalFor($this->user);
-        $this->project = $team->projects()->create(['name' => 'Website', 'user_id' => $this->user->id]);
+        $this->board = $team->boards()->create(['name' => 'Website', 'user_id' => $this->user->id]);
         $this->actingAs($this->user);
     }
 
@@ -62,8 +62,8 @@ class PagesTest extends TestCase
     #[DataProvider('pages')]
     public function test_page_opens(string $route, string $component): void
     {
-        $this->project->tasks()->create(['title' => 'Draft', 'status' => 'pending', 'due_date' => now()->addDay()]);
-        $params = str_starts_with($route, 'projects.') && $route !== 'projects.index' ? [$this->project] : [];
+        $this->board->tasks()->create(['title' => 'Draft', 'status' => 'pending', 'due_date' => now()->addDay()]);
+        $params = str_starts_with($route, 'projects.') && $route !== 'projects.index' ? [$this->board] : [];
 
         $this->get(route($route, $params))
             ->assertOk()
@@ -73,10 +73,10 @@ class PagesTest extends TestCase
     public function test_a_task_can_be_created_edited_moved_and_deleted(): void
     {
         $this->post(route('tasks.store'), [
-            'project_id' => $this->project->id, 'title' => 'Draft', 'status' => 'pending',
+            'board_id' => $this->board->id, 'title' => 'Draft', 'status' => 'pending',
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $task = $this->project->tasks()->firstOrFail();
+        $task = $this->board->tasks()->firstOrFail();
 
         $this->put(route('tasks.update', $task), ['title' => 'Final'])->assertSessionHasNoErrors();
         $this->patch(route('tasks.updateStatus', $task), ['status' => 'done'])->assertSessionHasNoErrors();
@@ -89,13 +89,13 @@ class PagesTest extends TestCase
     public function test_reports_show_only_the_users_own_projects(): void
     {
         $other = User::factory()->create();
-        $theirs = Team::createPersonalFor($other)->projects()->create(['name' => 'Secret', 'user_id' => $other->id]);
-        foreach ([$this->project, $theirs] as $project) {
-            Report::create(['project_id' => $project->id, 'total_tasks' => 3, 'last_generated_at' => now()]);
+        $theirs = Team::createPersonalFor($other)->boards()->create(['name' => 'Secret', 'user_id' => $other->id]);
+        foreach ([$this->board, $theirs] as $board) {
+            Report::create(['board_id' => $board->id, 'total_tasks' => 3, 'last_generated_at' => now()]);
         }
 
         $this->get(route('reports.index'))->assertInertia(fn (AssertableInertia $page) => $page
             ->has('reports', 1)
-            ->where('reports.0.project_id', $this->project->id));
+            ->where('reports.0.board_id', $this->board->id));
     }
 }

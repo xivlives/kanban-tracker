@@ -17,28 +17,28 @@ class BacklogController extends Controller
     public function index(Request $request): Response
     {
         $team = $request->user()->currentTeam();
-        $projectIds = $team ? $team->projects()->pluck('id') : collect();
+        $boardIds = $team ? $team->boards()->pluck('id') : collect();
 
-        $tasks = Task::whereIn('project_id', $projectIds)
+        $tasks = Task::whereIn('board_id', $boardIds)
             ->where('status', 'pending')
-            ->with(['project:id,name', 'assignedUser:id,name'])
+            ->with(['board:id,name', 'assignedUser:id,name'])
             ->orderBy('sort_order', 'asc')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $labels = Task::whereIn('project_id', $projectIds)
+        $labels = Task::whereIn('board_id', $boardIds)
             ->whereNotNull('label')
             ->distinct()
             ->pluck('label')
             ->sort()
             ->values();
 
-        $projects = $team ? $team->projects()->get(['id', 'name']) : collect();
+        $boards = $team ? $team->boards()->get(['id', 'name']) : collect();
 
         return Inertia::render('Backlog/Index', [
             'tasks' => $tasks,
             'labels' => $labels,
-            'projects' => $projects,
+            'projects' => $boards,
             'users' => $team ? $team->users()->get(['users.id', 'users.name']) : collect(),
         ]);
     }

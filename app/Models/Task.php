@@ -11,7 +11,7 @@ class Task extends Model
     use HasFactory;
 
     protected $fillable = [
-        'project_id',
+        'board_id',
         'title',
         'description',
         'status',
@@ -77,17 +77,17 @@ class Task extends Model
     protected static function booted(): void
     {
         static::creating(function (Task $task) {
-            if (empty($task->task_key) && $task->project_id) {
-                $project = Project::find($task->project_id);
-                if ($project) {
-                    // Build prefix from first 3 uppercase chars of project name
-                    $prefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $project->name), 0, 3));
+            if (empty($task->task_key) && $task->board_id) {
+                $board = Board::withoutGlobalScope('team')->find($task->board_id);
+                if ($board) {
+                    // Build prefix from first 3 uppercase chars of board name
+                    $prefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $board->name), 0, 3));
                     if (strlen($prefix) < 2) {
-                        $prefix = strtoupper(substr($project->name, 0, 3));
+                        $prefix = strtoupper(substr($board->name, 0, 3));
                     }
 
-                    // Find the next sequential number for this project
-                    $maxKey = static::where('project_id', $task->project_id)
+                    // Find the next sequential number for this board
+                    $maxKey = static::where('board_id', $task->board_id)
                         ->whereNotNull('task_key')
                         ->count();
 
@@ -97,7 +97,7 @@ class Task extends Model
 
             // Auto-set sort_order to end of column
             if ($task->sort_order === 0 || $task->sort_order === null) {
-                $maxOrder = static::where('project_id', $task->project_id)
+                $maxOrder = static::where('board_id', $task->board_id)
                     ->where('status', $task->status ?? 'pending')
                     ->max('sort_order');
                 $task->sort_order = ($maxOrder ?? 0) + 1;
@@ -105,9 +105,22 @@ class Task extends Model
         });
     }
 
+    public function board()
+    {
+        return $this->belongsTo(Board::class);
+    }
+
+    /** The project the task's board sits in. */
     public function project()
     {
-        return $this->belongsTo(Project::class);
+        return $this->hasOneThrough(
+            Project::class,
+            Board::class,
+            'id',
+            'id',
+            'board_id',
+            'project_id'
+        );
     }
 
     public function assignedUser()

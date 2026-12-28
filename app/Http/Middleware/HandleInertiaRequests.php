@@ -53,9 +53,10 @@ class HandleInertiaRequests extends Middleware
             'teams' => fn () => $user
                 ? $user->teams()->orderBy('name')->get(['teams.id', 'teams.name'])
                 : [],
-            // Current team's projects, for the sidebar "Boards" dropdown.
+            // Current team's boards, for the sidebar "Boards" dropdown. The UI pass
+            // groups these under their project; the prop keeps its name until then.
             'sidebarProjects' => fn () => $currentTeam
-                ? $currentTeam->projects()->orderBy('name')->get(['id', 'name'])
+                ? $currentTeam->boards()->orderBy('name')->get(['id', 'name', 'project_id'])
                 : [],
             // Meenits org workspaces the user belongs to but hasn't joined on Trac yet —
             // surfaced as "Join {Org} workspace" prompts (Stage F).

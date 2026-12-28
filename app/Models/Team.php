@@ -31,6 +31,11 @@ class Team extends Model
         return $this->hasMany(Project::class);
     }
 
+    public function boards()
+    {
+        return $this->hasMany(Board::class);
+    }
+
     public function invitations()
     {
         return $this->hasMany(TeamInvitation::class);

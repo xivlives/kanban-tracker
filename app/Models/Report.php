@@ -10,7 +10,7 @@ class Report extends Model
     use HasFactory;
 
     protected $fillable = [
-        'project_id',
+        'board_id',
         'total_tasks',
         'completed_tasks',
         'pending_tasks',
@@ -22,8 +22,8 @@ class Report extends Model
         'last_generated_at' => 'datetime',
     ];
 
-    public function project()
+    public function board()
     {
-        return $this->belongsTo(Project::class);
+        return $this->belongsTo(Board::class);
     }
 }

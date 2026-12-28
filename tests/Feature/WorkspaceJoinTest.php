@@ -94,12 +94,12 @@ class WorkspaceJoinTest extends TestCase
     }
 
     /** A board on the Trac team of Meenits org "org-1". */
-    private function orgBoard(): \App\Models\Project
+    private function orgBoard(): \App\Models\Board
     {
         $owner = $this->member();
         $team = Team::findOrCreateForMeenitsOrg('org-1', 'Acme', $owner);
 
-        return \App\Models\Project::create(['team_id' => $team->id, 'user_id' => $owner->id, 'name' => 'Action Items from Meenits']);
+        return \App\Models\Board::create(['team_id' => $team->id, 'user_id' => $owner->id, 'name' => 'Action Items from Meenits']);
     }
 
     public function test_opening_a_board_from_meenits_seats_an_org_member_first(): void

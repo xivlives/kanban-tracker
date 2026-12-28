@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Project;
+use App\Models\Board;
 use App\Models\Task;
 use App\Services\TaskService;
 use Illuminate\Http\RedirectResponse;
@@ -17,8 +17,14 @@ class TaskController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // `project_id` is what the current frontend still sends for a board; it is
+        // accepted as an alias until the UI pass renames it. Prefer `board_id`.
+        if (! $request->filled('board_id') && $request->filled('project_id')) {
+            $request->merge(['board_id' => $request->input('project_id')]);
+        }
+
         $validated = $request->validate([
-            'project_id'  => 'required|exists:projects,id',
+            'board_id'    => 'required|exists:boards,id',
             'title'       => 'required|string|max:255',
             'description' => 'nullable|string',
             'status'      => 'required|in:pending,in-progress,in-review,done',
@@ -28,10 +34,10 @@ class TaskController extends Controller
             'due_date'    => 'nullable|date',
         ]);
 
-        // Team-scoped: findOrFail honours the Project global scope (404 if not in
-        // one of the user's teams). Assignee must belong to that project's team.
-        $project = Project::findOrFail($validated['project_id']);
-        $this->assertAssigneeInTeam($project, $validated['assigned_to'] ?? null);
+        // Team-scoped: findOrFail honours the Board global scope (404 if not in
+        // one of the user's teams). Assignee must belong to that board's team.
+        $board = Board::findOrFail($validated['board_id']);
+        $this->assertAssigneeInTeam($board, $validated['assigned_to'] ?? null);
 
         $this->taskService->createTask($validated);
 
@@ -52,7 +58,7 @@ class TaskController extends Controller
             'due_date'    => 'nullable|date',
         ]);
 
-        $this->assertAssigneeInTeam($task->project, $validated['assigned_to'] ?? null);
+        $this->assertAssigneeInTeam($task->board, $validated['assigned_to'] ?? null);
 
         $this->taskService->updateTask($task, $validated);
 
@@ -87,9 +93,9 @@ class TaskController extends Controller
         foreach ($validated['tasks'] as $item) {
             $task = Task::find($item['id']);
             if ($task) {
-                // Verify access through the project's team (global scope applies)
-                $ownsProject = Project::whereKey($task->project_id)->exists();
-                if ($ownsProject) {
+                // Verify access through the board's team (global scope applies)
+                $ownsBoard = Board::whereKey($task->board_id)->exists();
+                if ($ownsBoard) {
                     $task->update(['sort_order' => $item['sort_order']]);
                 }
             }
@@ -109,18 +115,18 @@ class TaskController extends Controller
 
     protected function authorizeTaskOwnership(Request $request, Task $task): void
     {
-        // Project global scope means this only matches projects in the user's teams.
-        abort_unless(Project::whereKey($task->project_id)->exists(), 403);
+        // Board global scope means this only matches boards in the user's teams.
+        abort_unless(Board::whereKey($task->board_id)->exists(), 403);
     }
 
-    /** A task's assignee, if set, must be a member of the project's team. */
-    protected function assertAssigneeInTeam(Project $project, $assigneeId): void
+    /** A task's assignee, if set, must be a member of the board's team. */
+    protected function assertAssigneeInTeam(Board $board, $assigneeId): void
     {
         if (! empty($assigneeId)) {
             abort_unless(
-                $project->team->users()->whereKey($assigneeId)->exists(),
+                $board->team->users()->whereKey($assigneeId)->exists(),
                 422,
-                'Assignee must be a member of this project\'s team.'
+                'Assignee must be a member of this board\'s team.'
             );
         }
     }

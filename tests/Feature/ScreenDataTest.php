@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Project;
+use App\Models\Board;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
@@ -19,7 +19,7 @@ class ScreenDataTest extends TestCase
 
     private Team $team;
 
-    private Project $project;
+    private Board $board;
 
     protected function setUp(): void
     {
@@ -27,13 +27,13 @@ class ScreenDataTest extends TestCase
 
         $this->user = User::factory()->create(['name' => 'Ada Obi']);
         $this->team = Team::createPersonalFor($this->user);
-        $this->project = $this->team->projects()->create(['name' => 'Website', 'user_id' => $this->user->id]);
+        $this->board = $this->team->boards()->create(['name' => 'Website', 'user_id' => $this->user->id]);
         $this->actingAs($this->user);
     }
 
     private function task(array $attributes): void
     {
-        $this->project->tasks()->create(['title' => 'Draft', 'status' => 'pending', ...$attributes]);
+        $this->board->tasks()->create(['title' => 'Draft', 'status' => 'pending', ...$attributes]);
     }
 
     public function test_project_pages_get_progress_people_and_labels(): void
@@ -42,7 +42,7 @@ class ScreenDataTest extends TestCase
         $this->task(['label' => 'Design', 'status' => 'done']);
         $this->task(['label' => 'Content']);
 
-        $this->get(route('projects.show', $this->project))->assertInertia(fn (AssertableInertia $page) => $page
+        $this->get(route('projects.show', $this->board))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('project.tasks_count', 3)
             ->where('project.done_tasks_count', 1)
             ->missing('project.team')
@@ -56,7 +56,7 @@ class ScreenDataTest extends TestCase
         $this->task(['title' => 'Dated', 'due_date' => today()]);
         $this->task(['title' => 'Undated']);
 
-        $this->get(route('projects.calendar', $this->project))
+        $this->get(route('projects.calendar', $this->board))
             ->assertInertia(fn (AssertableInertia $page) => $page->has('tasks', 2));
     }
 
@@ -67,7 +67,7 @@ class ScreenDataTest extends TestCase
         $this->task(['due_date' => today()]);
         $this->task([]);
 
-        $this->get(route('projects.summary', $this->project))
+        $this->get(route('projects.summary', $this->board))
             ->assertInertia(fn (AssertableInertia $page) => $page->where('late', 1));
     }
 

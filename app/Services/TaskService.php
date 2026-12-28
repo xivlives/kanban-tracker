@@ -15,7 +15,7 @@ class TaskService
         
         Log::info('Task created successfully', ['task_id' => $task->id]);
         
-        return $task->load(['project', 'assignedUser']);
+        return $task->load(['board', 'assignedUser']);
     }
 
     public function updateTask(Task $task, array $data): Task
@@ -26,7 +26,7 @@ class TaskService
         
         Log::info('Task updated successfully', ['task_id' => $task->id]);
         
-        return $task->fresh(['project', 'assignedUser']);
+        return $task->fresh(['board', 'assignedUser']);
     }
 
     public function updateTaskStatus(Task $task, string $status): Task
@@ -41,7 +41,7 @@ class TaskService
         
         Log::info('Task status updated successfully', ['task_id' => $task->id]);
         
-        return $task->fresh(['project', 'assignedUser']);
+        return $task->fresh(['board', 'assignedUser']);
     }
 
     public function deleteTask(Task $task): bool
