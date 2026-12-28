@@ -86,12 +86,16 @@ class Task extends Model
                         $prefix = strtoupper(substr($board->name, 0, 3));
                     }
 
-                    // Find the next sequential number for this board
-                    $maxKey = static::where('board_id', $task->board_id)
-                        ->whereNotNull('task_key')
-                        ->count();
+                    // One past the highest number this board has used. Counting the
+                    // rows instead would hand out a key again after a delete, and
+                    // the key is unique per board.
+                    $highest = (int) static::where('board_id', $task->board_id)
+                        ->where('task_key', 'like', $prefix . '-%')
+                        ->get(['task_key'])
+                        ->map(fn ($t) => (int) substr((string) $t->task_key, strlen($prefix) + 1))
+                        ->max();
 
-                    $task->task_key = $prefix . '-' . ($maxKey + 1);
+                    $task->task_key = $prefix . '-' . ($highest + 1);
                 }
             }
 

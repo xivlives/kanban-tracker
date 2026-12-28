@@ -10,23 +10,28 @@ use App\Models\Team;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Inbound integration API for MeenitsApp.
  *
  * Authenticated by a Sanctum personal access token the MeenitsTrac user pastes
  * into their MeenitsApp org integration settings. MeenitsApp pushes meeting
- * action items here; they land as kanban tasks in the user's "Action Items from
- * Meenits" project. Idempotent on `external_id`: an item that is already on the board
- * is left exactly as Trac has it, because the board is where people move, rename and
- * reassign it. Sending it again must never undo that.
+ * action items here; each meeting becomes its own board, named after the
+ * meeting, filed under a project the person picked in Meenits.
+ *
+ * Two things make a repeat push safe. Boards are found by `external_key`, so
+ * sending the same meeting again adds to its board instead of starting a second
+ * one. Tasks are idempotent on `external_id`: an item already on the board is
+ * left exactly as Trac has it, because the board is where people move, rename
+ * and reassign it. Sending it again must never undo that.
  */
 class TaskIntegrationController extends Controller
 {
     /** The board a push lands on when the caller names none. */
-    private const DEFAULT_PROJECT = 'Action Items from Meenits';
+    private const DEFAULT_BOARD = 'Action Items from Meenits';
 
-    /** The project that board is filed under. */
+    /** The project that board is filed under when the caller picks none. */
     private const DEFAULT_PROJECT_CONTAINER = 'Meenits meetings';
 
     /** Identify the token owner — used by MeenitsApp to validate a pasted token. */
@@ -57,7 +62,16 @@ class TaskIntegrationController extends Controller
             'tasks.*.assignee_name' => ['nullable', 'string', 'max:255'],
             // Exact assignee match by Meenits identity (preferred over email).
             'tasks.*.assignee_meenits_user_id' => ['nullable', 'integer'],
-            // Optional project name override; defaults to the Meenits inbox project.
+            // Where this batch lands. The project is the container the person picked
+            // in Meenits: by id when they chose an existing one, by name when they
+            // typed a new one. The board is one meeting, named after it, found by
+            // `board_key` so a second push of the same meeting adds to it.
+            'project_id' => ['nullable', 'integer'],
+            'project_name' => ['nullable', 'string', 'max:255'],
+            'board' => ['nullable', 'string', 'max:255'],
+            'board_key' => ['nullable', 'string', 'max:191'],
+            // Deprecated: this used to name the board. Kept so an older MeenitsApp
+            // keeps working until it is deployed.
             'project' => ['nullable', 'string', 'max:255'],
             // Source Meenits workspace — routes tasks to the matching Trac team
             // (personal → owner's personal team; team → a team keyed by the org uuid).
@@ -88,20 +102,9 @@ class TaskIntegrationController extends Controller
         }
 
         // The 'team' global scope keys off the web guard, which is absent on a token
-        // request, so we bypass it explicitly on both lookups.
-        //
-        // Until the handoff screen ships, a push still lands in one bucket board per
-        // team rather than a board per meeting; the board is filed under the team's
-        // catch-all project so the hierarchy holds.
-        $project = Project::withoutGlobalScope('team')->firstOrCreate(
-            ['team_id' => $team->id, 'name' => self::DEFAULT_PROJECT_CONTAINER],
-            ['user_id' => $tokenUser->id, 'description' => 'Boards that arrived from Meenits.'],
-        );
-
-        $board = Board::withoutGlobalScope('team')->firstOrCreate(
-            ['team_id' => $team->id, 'project_id' => $project->id, 'name' => $data['project'] ?? self::DEFAULT_PROJECT],
-            ['user_id' => $tokenUser->id, 'description' => 'Action items synced from your Meenits meetings.'],
-        );
+        // request, so every lookup below bypasses it explicitly and scopes by team.
+        $project = $this->resolveProject($team, $tokenUser, $data);
+        $board = $this->resolveBoard($team, $project, $tokenUser, $data);
 
         // Pre-load team members (keyed by email) for fallback assignee resolution.
         $teamMembers = $team->users()->get()->keyBy(fn ($u) => strtolower($u->email));
@@ -155,11 +158,120 @@ class TaskIntegrationController extends Controller
         }
 
         return response()->json([
-            'project' => ['id' => $board->id, 'name' => $board->name],
+            'project' => ['id' => $project->id, 'name' => $project->name],
+            'board' => ['id' => $board->id, 'name' => $board->name],
             'board_url' => route('boards.show', $board->id),
             'tasks' => $results,
             'count' => count($results),
         ], 201);
+    }
+
+    /** The projects the caller's workspace can file a board under — the picker in Meenits. */
+    public function projects(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'workspace' => ['nullable', 'array'],
+            'workspace.meenits_org_uuid' => ['nullable', 'string', 'max:191'],
+            'workspace.type' => ['nullable', 'in:personal,team'],
+            'workspace.name' => ['nullable', 'string', 'max:255'],
+            'workspace.owner_meenits_user_id' => ['nullable', 'integer'],
+        ]);
+
+        // Read-only: unlike a push, listing must never stand up a team or a user's
+        // first workspace. No team yet simply means no projects to choose from — the
+        // person names a new one and the push creates both.
+        $team = $this->findTargetTeam($request->user(), $data['workspace'] ?? null);
+
+        if (! $team) {
+            return response()->json(['projects' => [], 'default' => self::DEFAULT_PROJECT_CONTAINER]);
+        }
+
+        $projects = Project::withoutGlobalScope('team')
+            ->where('team_id', $team->id)
+            ->withCount('boards')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Project $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'boards_count' => $p->boards_count,
+            ]);
+
+        return response()->json([
+            'projects' => $projects,
+            'default' => self::DEFAULT_PROJECT_CONTAINER,
+            'workspace' => ['id' => $team->id, 'name' => $team->name],
+        ]);
+    }
+
+    /**
+     * The project a batch is filed under: the one the person picked by id, else one
+     * matching the name they typed, else the team's catch-all for Meenits pushes.
+     *
+     * @throws ValidationException when the id names a project in someone else's workspace
+     */
+    private function resolveProject(Team $team, User $tokenUser, array $data): Project
+    {
+        if (! empty($data['project_id'])) {
+            $project = Project::withoutGlobalScope('team')
+                ->where('team_id', $team->id)
+                ->find($data['project_id']);
+
+            if (! $project) {
+                throw ValidationException::withMessages([
+                    'project_id' => 'That project is not in this workspace.',
+                ]);
+            }
+
+            return $project;
+        }
+
+        $name = trim($data['project_name'] ?? '') ?: self::DEFAULT_PROJECT_CONTAINER;
+
+        return Project::withoutGlobalScope('team')->firstOrCreate(
+            ['team_id' => $team->id, 'name' => $name],
+            ['user_id' => $tokenUser->id, 'description' => 'Boards that arrived from Meenits.'],
+        );
+    }
+
+    /**
+     * The board a batch lands on. With a `board_key` (one meeting) the board is found
+     * by that key and reused; its name is left alone, because people rename boards here
+     * and a retitled meeting must not overwrite that. An explicit `project_id` does move
+     * it, since the person chose where it goes on this push.
+     */
+    private function resolveBoard(Team $team, Project $project, User $tokenUser, array $data): Board
+    {
+        $name = trim($data['board'] ?? $data['project'] ?? '') ?: self::DEFAULT_BOARD;
+
+        if (empty($data['board_key'])) {
+            return Board::withoutGlobalScope('team')->firstOrCreate(
+                ['team_id' => $team->id, 'project_id' => $project->id, 'name' => $name],
+                ['user_id' => $tokenUser->id, 'description' => 'Action items synced from your Meenits meetings.'],
+            );
+        }
+
+        $board = Board::withoutGlobalScope('team')
+            ->where('team_id', $team->id)
+            ->where('external_key', $data['board_key'])
+            ->first();
+
+        if (! $board) {
+            return Board::withoutGlobalScope('team')->create([
+                'team_id' => $team->id,
+                'project_id' => $project->id,
+                'user_id' => $tokenUser->id,
+                'name' => $name,
+                'external_key' => $data['board_key'],
+                'description' => 'Action items from this meeting.',
+            ]);
+        }
+
+        if (! empty($data['project_id']) && $board->project_id !== $project->id) {
+            $board->update(['project_id' => $project->id]);
+        }
+
+        return $board;
     }
 
     /**
@@ -194,6 +306,25 @@ class TaskIntegrationController extends Controller
         }
 
         return $caller->currentTeam() ?? Team::createPersonalFor($caller);
+    }
+
+    /**
+     * The same routing as {@see resolveTargetTeam}, but it never creates anything —
+     * for read-only calls like the project list. Null means "nothing there yet".
+     */
+    private function findTargetTeam(User $caller, ?array $workspace): ?Team
+    {
+        if (($workspace['type'] ?? null) === 'team' && ! empty($workspace['meenits_org_uuid'])) {
+            return Team::where('meenits_org_uuid', $workspace['meenits_org_uuid'])->first();
+        }
+
+        $ownerId = $workspace['owner_meenits_user_id'] ?? null;
+
+        if ($ownerId) {
+            return User::where('meenits_user_id', $ownerId)->first()?->currentTeam();
+        }
+
+        return $caller->currentTeam();
     }
 
     /**

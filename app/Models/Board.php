@@ -21,6 +21,7 @@ class Board extends Model
         'team_id',
         'project_id',
         'name',
+        'external_key',
         'description',
     ];
 

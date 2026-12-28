@@ -13,5 +13,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [TaskIntegrationController::class, 'me'])->name('api.me');
+    Route::get('/projects', [TaskIntegrationController::class, 'projects'])->name('api.projects');
     Route::post('/tasks/bulk', [TaskIntegrationController::class, 'bulkTasks'])->name('api.tasks.bulk');
 });

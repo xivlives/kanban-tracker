@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Board;
+use App\Models\Project;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
@@ -243,5 +244,122 @@ class TracSyncMappingTest extends TestCase
         $this->assertNull($player(['source_ref' => ['meeting_id' => '7/../../x']]));
         $this->assertNull($player(['source_ref' => null]));
         $this->assertNull($player(['source_app' => 'elsewhere', 'source_ref' => ['meeting_id' => 7]]));
+    }
+
+    public function test_each_meeting_gets_its_own_board_under_the_chosen_project(): void
+    {
+        $connector = $this->connector();
+        $team = $connector->currentTeam();
+        $emr = Project::withoutGlobalScope('team')->create([
+            'team_id' => $team->id, 'user_id' => $connector->id, 'name' => 'EMR',
+        ]);
+
+        $push = fn (string $title, string $key, int $item) => $this->postJson('/api/tasks/bulk', [
+            'project_id' => $emr->id,
+            'board' => $title,
+            'board_key' => $key,
+            'tasks' => [['title' => "Task {$item}", 'external_id' => "meenits:actionitem:{$item}"]],
+        ]);
+
+        $push('Kickoff with Acme', 'meenits:meeting:11', 1)->assertCreated();
+        $push('Review with Acme', 'meenits:meeting:12', 2)->assertCreated();
+
+        $boards = Board::withoutGlobalScope('team')->where('team_id', $team->id)->get();
+        $this->assertCount(2, $boards, 'two meetings should make two boards');
+        $this->assertEqualsCanonicalizing(['Kickoff with Acme', 'Review with Acme'], $boards->pluck('name')->all());
+        $this->assertSame([$emr->id, $emr->id], $boards->pluck('project_id')->all());
+    }
+
+    public function test_pushing_the_same_meeting_again_adds_to_its_board(): void
+    {
+        $connector = $this->connector();
+        $team = $connector->currentTeam();
+
+        $this->postJson('/api/tasks/bulk', [
+            'board' => 'Kickoff with Acme',
+            'board_key' => 'meenits:meeting:11',
+            'tasks' => [['title' => 'First', 'external_id' => 'meenits:actionitem:1']],
+        ])->assertCreated();
+
+        // The meeting was retitled in Meenits and the board renamed here. Neither
+        // should split the board in two, and neither should be overwritten.
+        $board = Board::withoutGlobalScope('team')->where('external_key', 'meenits:meeting:11')->firstOrFail();
+        $board->update(['name' => 'Acme — kickoff notes']);
+
+        $this->postJson('/api/tasks/bulk', [
+            'board' => 'Kickoff with Acme (edited)',
+            'board_key' => 'meenits:meeting:11',
+            'tasks' => [['title' => 'Second', 'external_id' => 'meenits:actionitem:2']],
+        ])->assertCreated()->assertJsonPath('board.id', $board->id);
+
+        $this->assertSame(1, Board::withoutGlobalScope('team')->where('team_id', $team->id)->count());
+        $this->assertSame('Acme — kickoff notes', $board->fresh()->name);
+        $this->assertSame(2, $board->tasks()->count());
+    }
+
+    public function test_a_push_cannot_file_a_board_under_another_workspaces_project(): void
+    {
+        $this->connector();
+        $stranger = User::factory()->create();
+        $theirs = Project::withoutGlobalScope('team')->create([
+            'team_id' => Team::createPersonalFor($stranger)->id, 'user_id' => $stranger->id, 'name' => 'Private',
+        ]);
+
+        $this->postJson('/api/tasks/bulk', [
+            'project_id' => $theirs->id,
+            'tasks' => [['title' => 'Nope', 'external_id' => 'meenits:actionitem:9']],
+        ])->assertStatus(422)->assertJsonValidationErrors('project_id');
+
+        $this->assertSame(0, $theirs->boards()->count());
+        $this->assertDatabaseMissing('tasks', ['title' => 'Nope']);
+    }
+
+    public function test_a_named_project_is_created_once_and_reused(): void
+    {
+        $connector = $this->connector();
+
+        foreach ([1, 2] as $i) {
+            $this->postJson('/api/tasks/bulk', [
+                'project_name' => 'EMR',
+                'board' => "Meeting {$i}",
+                'board_key' => "meenits:meeting:{$i}",
+                'tasks' => [['title' => "Task {$i}", 'external_id' => "meenits:actionitem:{$i}"]],
+            ])->assertCreated()->assertJsonPath('project.name', 'EMR');
+        }
+
+        $projects = Project::withoutGlobalScope('team')
+            ->where('team_id', $connector->currentTeam()->id)->where('name', 'EMR')->get();
+
+        $this->assertCount(1, $projects);
+        $this->assertSame(2, $projects->first()->boards()->count());
+    }
+
+    public function test_the_project_list_shows_only_the_callers_workspace(): void
+    {
+        $connector = $this->connector();
+        $team = $connector->currentTeam();
+        Project::withoutGlobalScope('team')->create(['team_id' => $team->id, 'user_id' => $connector->id, 'name' => 'EMR']);
+
+        $stranger = User::factory()->create();
+        Project::withoutGlobalScope('team')->create([
+            'team_id' => Team::createPersonalFor($stranger)->id, 'user_id' => $stranger->id, 'name' => 'Private',
+        ]);
+
+        $this->getJson('/api/projects')
+            ->assertOk()
+            ->assertJsonCount(1, 'projects')
+            ->assertJsonPath('projects.0.name', 'EMR')
+            ->assertJsonPath('projects.0.boards_count', 0);
+    }
+
+    public function test_the_project_list_creates_nothing_for_a_workspace_that_has_none(): void
+    {
+        $this->connector();
+
+        $this->getJson('/api/projects?'.http_build_query([
+            'workspace' => ['type' => 'team', 'meenits_org_uuid' => 'org-not-here', 'name' => 'Acme'],
+        ]))->assertOk()->assertJsonCount(0, 'projects');
+
+        $this->assertDatabaseMissing('teams', ['meenits_org_uuid' => 'org-not-here']);
     }
 }
