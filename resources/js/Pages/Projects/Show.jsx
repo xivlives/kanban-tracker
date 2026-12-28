@@ -25,11 +25,12 @@ function place(columns, shown, { source, destination, draggableId }) {
 
 function Column({ status, count, tasks, hidden, onMore, onAdd, onOpen, onPlay, phoneActive }) {
     return (
-        <section aria-label={status.label} className={cx('min-w-0 flex-col gap-2 rounded-[20px] bg-weak p-2 lg:flex', phoneActive ? 'flex' : 'hidden')}>
+        <section aria-label={status.label} className={cx('min-h-0 min-w-0 flex-col gap-2 overflow-hidden rounded-[20px] bg-weak p-2 lg:flex', phoneActive ? 'flex' : 'hidden')}>
             <ColumnHeader status={status.id} count={count} onAdd={onAdd} />
             <Droppable droppableId={status.id}>
                 {(drop, { isDraggingOver }) => (
-                    <div ref={drop.innerRef} {...drop.droppableProps} className={cx('min-h-24 flex-1 rounded-xl transition-colors', isDraggingOver && 'bg-trac-50 outline-dashed outline-[1.5px] -outline-offset-1 outline-trac')}>
+                    // The tasks scroll inside their own column: a long list must not stretch the board.
+                    <div ref={drop.innerRef} {...drop.droppableProps} className={cx('scrollbar-slim min-h-24 flex-1 overflow-y-auto overscroll-contain rounded-xl transition-colors', isDraggingOver && 'bg-trac-50 outline-dashed outline-[1.5px] -outline-offset-1 outline-trac')}>
                         {tasks.map((task, index) => (
                             <Draggable key={task.id} draggableId={String(task.id)} index={index}>
                                 {(drag, { isDragging }) => (
@@ -93,7 +94,7 @@ export default function Show({ tasks, users = [], labels = [] }) {
     ];
 
     return (
-        <ProjectLayout tab="board" tools={{ search, onSearch: setSearch, filters }}>
+        <ProjectLayout tab="board" fill tools={{ search, onSearch: setSearch, filters }}>
             {({ create, open, play }) => (
                 <>
                     <div role="group" aria-label="Column" className="scrollbar-none -mx-4 flex flex-none gap-2 overflow-x-auto px-4 py-0.5 lg:hidden">
@@ -107,7 +108,7 @@ export default function Show({ tasks, users = [], labels = [] }) {
                         ))}
                     </div>
                     <DragDropContext onDragEnd={onDragEnd}>
-                        <div className="grid flex-1 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(min(230px,100%),1fr))]">
+                        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(min(230px,100%),1fr))]">
                             {STATUSES.map((s) => (
                                 <Column
                                     key={s.id} status={s} tasks={shown[s.id]} count={filtered[s.id].length} hidden={filtered[s.id].length - shown[s.id].length}

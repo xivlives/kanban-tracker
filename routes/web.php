@@ -13,6 +13,8 @@ use App\Http\Controllers\TeamInvitationController;
 use App\Http\Controllers\TeamMemberController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -25,6 +27,21 @@ Route::get('/', function () {
         'phpVersion' => PHP_VERSION,
     ]);
 })->name('welcome');
+
+// A fresh CSRF token for a page that has been open longer than the session lives.
+// The axios interceptor in resources/js/bootstrap.js calls this after a 419 and
+// retries the write, so a long-idle tab saves instead of showing "Page Expired".
+// Reading it also refreshes the XSRF-TOKEN cookie (VerifyCsrfToken does that on
+// every GET), and touching auth here lets the remember-me cookie restore the
+// login into the new session before the retry arrives.
+Route::get('csrf-token', function (Request $request) {
+    $request->user();
+
+    return response()->json([
+        'token' => csrf_token(),
+        'authenticated' => Auth::check(),
+    ]);
+})->name('csrf.token');
 
 // Protected routes (requires authentication)
 Route::middleware(['auth', 'verified'])->group(function () {

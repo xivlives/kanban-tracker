@@ -155,8 +155,10 @@ function SidebarBody({ wide, onToggle, onClose, onNewProject }) {
  * The signed-in shell: sidebar on computers, a bar and a drawer on phones.
  * `header` replaces the standard desktop header; `phoneAction` sits at the right of the phone bar;
  * `fab` is { label, onClick } for the round button on phones.
+ * `fill` pins the shell to the viewport instead of letting the page grow, so a view
+ * (the board) can hand its own panes the leftover height and scroll inside them.
  */
-export default function SidebarLayout({ title, sub, actions, header, phoneAction, fab, children, bodyClass = 'gap-4' }) {
+export default function SidebarLayout({ title, sub, actions, header, phoneAction, fab, children, bodyClass = 'gap-4', fill = false }) {
     const { url } = usePage();
     const [collapsed, setCollapsed] = useState(readCollapsed);
     const [peek, setPeek] = useState(false);
@@ -175,7 +177,7 @@ export default function SidebarLayout({ title, sub, actions, header, phoneAction
     const openNewProject = () => { setDrawer(false); setNewProject(true); };
 
     return (
-        <div className="flex min-h-dvh bg-white text-ink">
+        <div className={cx('flex bg-white text-ink', fill ? 'h-dvh overflow-hidden' : 'min-h-dvh')}>
             {!header && title && <Head title={title} />}
             <aside className={cx('sticky top-0 z-30 h-dvh flex-none transition-[width] duration-200 max-lg:hidden', collapsed ? 'w-16' : 'w-[216px]')}>
                 <div
@@ -194,7 +196,7 @@ export default function SidebarLayout({ title, sub, actions, header, phoneAction
                 </DialogPanel>
             </Dialog>
 
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className={cx('flex min-w-0 flex-1 flex-col', fill && 'min-h-0')}>
                 <div className="sticky top-0 z-20 flex h-14 flex-none items-center gap-1 border-b border-line bg-white px-2 lg:hidden">
                     <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="inline-flex h-11 w-11 flex-none items-center justify-center rounded-[10px]"><MenuIcon size={18} strokeWidth={1.8} aria-hidden /></button>
                     <span className="min-w-0 flex-1 truncate text-[17px] font-semibold" aria-hidden="true">{title}</span>
@@ -209,7 +211,7 @@ export default function SidebarLayout({ title, sub, actions, header, phoneAction
                         <div className="flex flex-wrap items-center gap-2.5 max-lg:hidden">{actions}</div>
                     </header>
                 )}
-                <main className={cx('flex flex-1 flex-col px-8 pb-8 pt-6 max-lg:px-4 max-lg:pt-4', fab && 'max-lg:pb-24', bodyClass)}>{children}</main>
+                <main className={cx('flex flex-1 flex-col px-8 pb-8 pt-6 max-lg:px-4 max-lg:pt-4', fab && 'max-lg:pb-24', fill && 'min-h-0 overflow-hidden', bodyClass)}>{children}</main>
             </div>
 
             {fab && (
