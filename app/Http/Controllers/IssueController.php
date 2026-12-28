@@ -11,8 +11,8 @@ class IssueController extends Controller
 {
     /**
      * Issues view — a flat, filterable list of ALL tasks across all of the
-     * user's projects (like Jira's Issues page). Supports server-side
-     * filtering by status, label, assignee, priority, and project.
+     * user's boards (like Jira's Issues page). Supports server-side
+     * filtering by status, label, assignee, priority, and board.
      */
     public function index(Request $request): Response
     {
@@ -37,8 +37,8 @@ class IssueController extends Controller
                 ? $query->whereNull('assigned_to')
                 : $query->where('assigned_to', $request->input('assigned_to'));
         }
-        if ($request->filled('project_id')) {
-            $query->where('board_id', $request->input('project_id'));
+        if ($request->filled('board_id')) {
+            $query->where('board_id', $request->input('board_id'));
         }
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -66,9 +66,9 @@ class IssueController extends Controller
         return Inertia::render('Issues/Index', [
             'tasks'    => $tasks,
             'labels'   => $labels,
-            'projects' => $boards,
+            'boards' => $boards,
             'users'    => $users,
-            'filters'  => $request->only(['status', 'label', 'priority', 'assigned_to', 'project_id', 'search']),
+            'filters'  => $request->only(['status', 'label', 'priority', 'assigned_to', 'board_id', 'search']),
         ]);
     }
 }

@@ -3,11 +3,11 @@ import { router } from '@inertiajs/react';
 import { ChartColumn, RefreshCw } from 'lucide-react';
 import { Button, EmptyState, Progress, StatusDot, Tile } from '@/Components/ui';
 import SidebarLayout from '@/Layouts/SidebarLayout';
-import { projectColor, STATUSES } from '@/lib/tasks';
+import { boardColor, STATUSES } from '@/lib/tasks';
 
 function updatedAt(reports) {
     const latest = reports.map((r) => r.last_generated_at).filter(Boolean).sort().pop();
-    if (!latest) return 'How far along each project is';
+    if (!latest) return 'How far along each board is';
     const date = new Date(latest);
     const day = date.toDateString() === new Date().toDateString()
         ? 'today'
@@ -22,13 +22,13 @@ function countsOf(report) {
 }
 
 function ReportCard({ report }) {
-    const { project, total_tasks: total, completed_tasks: done } = report;
+    const { board, total_tasks: total, completed_tasks: done } = report;
     const counts = countsOf(report);
     return (
         <section className="panel max-w-[560px] p-5">
             <div className="flex items-center gap-3">
-                <Tile name={project.name} color={projectColor(project.id)} size={36} />
-                <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{project.name}</h2>
+                <Tile name={board.name} color={boardColor(board.id)} size={36} />
+                <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{board.name}</h2>
             </div>
             <div className="mb-3 mt-5 flex items-baseline gap-2.5">
                 <span className="text-[32px] font-semibold leading-9 tracking-tight">{total ? Math.round((done / total) * 100) : 0}%</span>
@@ -70,7 +70,7 @@ export default function Index({ reports = [] }) {
                     </div>
                 </>
             ) : (
-                <EmptyState icon={ChartColumn} title="No reports yet" text="Reports appear here once a project has tasks.">{button('primary')}</EmptyState>
+                <EmptyState icon={ChartColumn} title="No reports yet" text="Reports appear here once a board has tasks.">{button('primary')}</EmptyState>
             )}
         </SidebarLayout>
     );

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Avatar, Button, cx, EmptyState, IconButton, StatusDot } from '@/Components/ui';
-import ProjectLayout from '@/Layouts/ProjectLayout';
+import BoardLayout from '@/Layouts/BoardLayout';
 import { addDays, dayOf, daysBetween, isoDay, shortDay, statusOf, STATUSES, toDate, today } from '@/lib/tasks';
 
 const DAYS = 24;
@@ -25,7 +25,7 @@ function months(days) {
     return out;
 }
 
-export default function Timeline({ project, tasks }) {
+export default function Timeline({ board, tasks }) {
     const [start, setStart] = useState(firstDay);
     const now = today();
     const end = addDays(start, DAYS - 1);
@@ -40,10 +40,10 @@ export default function Timeline({ project, tasks }) {
     const undated = tasks.length - dated.length;
 
     return (
-        <ProjectLayout tab="timeline">
+        <BoardLayout tab="timeline">
             {({ open }) => (!dated.length ? (
                 <EmptyState icon={CalendarRange} title="Nothing is scheduled" text="Give tasks a due date to see them on the calendar and timeline.">
-                    <Button kind="stroke" href={route('projects.show', project.id)}>Open the board</Button>
+                    <Button kind="stroke" href={route('boards.show', board.id)}>Open the board</Button>
                 </EmptyState>
             ) : (
                 <>
@@ -114,6 +114,6 @@ export default function Timeline({ project, tasks }) {
                     </p>
                 </>
             ))}
-        </ProjectLayout>
+        </BoardLayout>
     );
 }

@@ -10,7 +10,7 @@ use Inertia\Response;
 class BacklogController extends Controller
 {
     /**
-     * The Backlog shows all tasks across the user's projects that are still
+     * The Backlog shows all tasks across the user's boards that are still
      * in "pending" status — essentially work that hasn't been started yet.
      * Users can drag tasks from here into the board or bulk-manage them.
      */
@@ -38,7 +38,7 @@ class BacklogController extends Controller
         return Inertia::render('Backlog/Index', [
             'tasks' => $tasks,
             'labels' => $labels,
-            'projects' => $boards,
+            'boards' => $boards,
             'users' => $team ? $team->users()->get(['users.id', 'users.name']) : collect(),
         ]);
     }

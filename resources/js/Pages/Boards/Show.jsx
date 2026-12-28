@@ -4,7 +4,7 @@ import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd';
 import { Tag, User } from 'lucide-react';
 import { ColumnHeader, TaskCard } from '@/Components/TaskCard';
 import { cx, StatusDot } from '@/Components/ui';
-import ProjectLayout from '@/Layouts/ProjectLayout';
+import BoardLayout from '@/Layouts/BoardLayout';
 import { matchesTask, STATUSES } from '@/lib/tasks';
 
 const DONE_SHOWN = 4;
@@ -77,8 +77,8 @@ export default function Show({ tasks, users = [], labels = [] }) {
         };
         const saveOrder = () => window.axios
             .post(route('tasks.reorder'), { tasks: next[destination.droppableId].map((t, i) => ({ id: t.id, sort_order: i })) })
-            .then(() => router.reload({ only: ['tasks', 'project'] }))
-            .catch(() => router.reload({ only: ['tasks', 'project'], onFinish: undo }));
+            .then(() => router.reload({ only: ['tasks', 'board'] }))
+            .catch(() => router.reload({ only: ['tasks', 'board'], onFinish: undo }));
 
         setColumns(next);
         if (source.droppableId === destination.droppableId) return saveOrder();
@@ -94,7 +94,7 @@ export default function Show({ tasks, users = [], labels = [] }) {
     ];
 
     return (
-        <ProjectLayout tab="board" fill tools={{ search, onSearch: setSearch, filters }}>
+        <BoardLayout tab="board" fill tools={{ search, onSearch: setSearch, filters }}>
             {({ create, open, play }) => (
                 <>
                     <div role="group" aria-label="Column" className="scrollbar-none -mx-4 flex flex-none gap-2 overflow-x-auto px-4 py-0.5 lg:hidden">
@@ -119,6 +119,6 @@ export default function Show({ tasks, users = [], labels = [] }) {
                     </DragDropContext>
                 </>
             )}
-        </ProjectLayout>
+        </BoardLayout>
     );
 }

@@ -156,7 +156,7 @@ class TaskIntegrationController extends Controller
 
         return response()->json([
             'project' => ['id' => $board->id, 'name' => $board->name],
-            'board_url' => route('boards.open', $board->id),
+            'board_url' => route('boards.show', $board->id),
             'tasks' => $results,
             'count' => count($results),
         ], 201);

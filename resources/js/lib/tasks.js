@@ -43,11 +43,11 @@ const AVATAR_COLORS = [
 // The top bits of a multiplied hash spread short names out; the low bits barely differ.
 export const avatarColors = (name) => AVATAR_COLORS[Math.imul(hash(name), 2654435761) >>> 30];
 
-const PROJECT_COLORS = ['var(--trac-primary)', 'var(--trac-orange)', 'var(--trac-accent)', 'var(--trac-primary-200)'];
-/** Projects have whole-number ids, so neighbours always get different colours. */
-export const projectColor = (id) => {
+const BOARD_COLORS = ['var(--trac-primary)', 'var(--trac-orange)', 'var(--trac-accent)', 'var(--trac-primary-200)'];
+/** Boards have whole-number ids, so neighbours always get different colours. */
+export const boardColor = (id) => {
     const n = Number(id);
-    return PROJECT_COLORS[(Number.isFinite(n) ? Math.max(n - 1, 0) : hash(id)) % PROJECT_COLORS.length];
+    return BOARD_COLORS[(Number.isFinite(n) ? Math.max(n - 1, 0) : hash(id)) % BOARD_COLORS.length];
 };
 
 /* ---------- dates: tasks store a day, not a moment, so compare plain YYYY-MM-DD ---------- */
@@ -116,13 +116,13 @@ export function clock(seconds) {
 /** Tasks sent over from a Meenits meeting carry this source (see TaskIntegrationController). */
 export const fromMeeting = (task) => task.source_app === 'meenits';
 
-export function matchesTask(task, { search = '', assignee = '', label = '', priority = '', status = '', project = '' }) {
+export function matchesTask(task, { search = '', assignee = '', label = '', priority = '', status = '', board = '' }) {
     const q = search.trim().toLowerCase();
     if (q && !`${task.title} ${task.task_key ?? ''} ${task.description ?? ''}`.toLowerCase().includes(q)) return false;
     if (assignee === 'none' ? task.assigned_to : assignee && String(task.assigned_to) !== String(assignee)) return false;
     if (label && task.label !== label) return false;
     if (priority && (task.priority ?? 'medium') !== priority) return false;
     if (status && task.status !== status) return false;
-    if (project && String(task.project_id) !== String(project)) return false;
+    if (board && String(task.board_id) !== String(board)) return false;
     return true;
 }

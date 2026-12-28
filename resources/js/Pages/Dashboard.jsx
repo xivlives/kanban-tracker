@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
-import { ChartColumn, Circle, CircleCheck, CircleUserRound, FolderKanban, ListChecks, Plus } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import { ChartColumn, ChevronRight, Circle, CircleCheck, CircleUserRound, FolderKanban, Plus, SquareKanban } from 'lucide-react';
+import CreateBoardModal from '@/Components/CreateBoardModal';
 import CreateProjectModal from '@/Components/CreateProjectModal';
 import WorkspaceInvitesBanner from '@/Components/WorkspaceInvitesBanner';
 import useTaskDialogs from '@/Components/useTaskDialogs';
 import { Avatars, Button, Due, EmptyState, IconButton, Progress, StatusDot, Tile } from '@/Components/ui';
 import SidebarLayout from '@/Layouts/SidebarLayout';
-import { dayOf, projectColor, STATUSES, today } from '@/lib/tasks';
+import { boardColor, dayOf, STATUSES, today } from '@/lib/tasks';
 
 const sum = (items, key) => items.reduce((n, item) => n + (item[key] || 0), 0);
+const allBoards = (projects, unfiled) => [...projects.flatMap((p) => p.boards ?? []), ...unfiled];
 
 function Stat({ icon: Icon, label, value, color }) {
     return (
@@ -22,20 +24,20 @@ function Stat({ icon: Icon, label, value, color }) {
     );
 }
 
-function BoardCard({ project, users }) {
-    const total = project.tasks_count || 0;
+function BoardCard({ board, users }) {
+    const total = board.tasks_count || 0;
     const counts = {
-        pending: project.pending_tasks_count, 'in-progress': project.in_progress_tasks_count,
-        'in-review': project.in_review_tasks_count, done: project.done_tasks_count,
+        pending: board.pending_tasks_count, 'in-progress': board.in_progress_tasks_count,
+        'in-review': board.in_review_tasks_count, done: board.done_tasks_count,
     };
     const percent = total ? Math.round((counts.done / total) * 100) : 0;
     return (
-        <Link href={route('projects.show', project.id)} className="panel flex flex-col gap-4 p-5 hover:border-trac-200 max-sm:gap-3 max-sm:p-3.5">
+        <Link href={route('boards.show', board.id)} className="panel flex flex-col gap-4 p-5 hover:border-trac-200 max-sm:gap-3 max-sm:p-3.5">
             <div className="flex items-center gap-3">
-                <Tile name={project.name} color={projectColor(project.id)} />
+                <Tile name={board.name} color={boardColor(board.id)} />
                 <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-base font-semibold leading-[22px] tracking-tight max-sm:text-[15px]">{project.name}</h3>
-                    {project.description && <p className="truncate text-sm text-sub max-sm:hidden">{project.description}</p>}
+                    <h4 className="truncate text-base font-semibold leading-[22px] tracking-tight max-sm:text-[15px]">{board.name}</h4>
+                    {board.description && <p className="truncate text-sm text-sub max-sm:hidden">{board.description}</p>}
                 </div>
                 <span className="max-sm:hidden"><Avatars people={users} /></span>
                 <span className="text-sm font-semibold sm:hidden">{percent}%</span>
@@ -51,6 +53,28 @@ function BoardCard({ project, users }) {
                 </div>
             </div>
         </Link>
+    );
+}
+
+/** One project and the boards inside it. */
+function ProjectGroup({ project, users, onNewBoard }) {
+    const boards = project.boards ?? [];
+    return (
+        <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-hair pb-2">
+                <Link href={route('projects.show', project.id)} className="group inline-flex min-w-0 items-center gap-2">
+                    <h3 className="truncate text-[15px] font-semibold tracking-tight group-hover:text-trac-800">{project.name}</h3>
+                    <ChevronRight size={15} strokeWidth={2} aria-hidden className="flex-none text-mute group-hover:text-trac-800" />
+                </Link>
+                <span className="flex-1 text-[13px] text-sub">{boards.length} {boards.length === 1 ? 'board' : 'boards'}</span>
+                <button type="button" onClick={() => onNewBoard(project)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-medium text-trac-800 hover:bg-trac-50">
+                    <Plus size={14} strokeWidth={2} aria-hidden />New board
+                </button>
+            </div>
+            {boards.length
+                ? boards.map((board) => <BoardCard key={board.id} board={board} users={users} />)
+                : <p className="px-1 pb-1 text-sm text-sub">No boards in this project yet.</p>}
+        </section>
     );
 }
 
@@ -79,7 +103,7 @@ function Focus({ tasks, onOpen }) {
                                         <Circle size={18} strokeWidth={1.8} aria-hidden className="mt-px flex-none text-mute" />
                                         <span className="min-w-0 flex-1">
                                             <span className="block break-words text-sm font-medium">{task.title}</span>
-                                            <span className="block truncate text-[13px] leading-[18px] text-sub">{[task.task_key, task.project?.name].filter(Boolean).join(' · ')}</span>
+                                            <span className="block truncate text-[13px] leading-[18px] text-sub">{[task.task_key, task.board?.name].filter(Boolean).join(' · ')}</span>
                                         </span>
                                         <Due value={task.due_date} relative empty={null} className="text-[13px] font-medium leading-5" />
                                     </button>
@@ -93,9 +117,12 @@ function Focus({ tasks, onOpen }) {
     );
 }
 
-export default function Dashboard({ projects = [], myTasks = [], users = [], labels = [] }) {
+export default function Dashboard({ projects = [], unfiled = [], myTasks = [], users = [], labels = [] }) {
     const [newProject, setNewProject] = useState(false);
-    const { open, dialogs } = useTaskDialogs({ projects, users, labels });
+    // A board is always made from a project, so the modal is handed the one you clicked.
+    const [boardIn, setBoardIn] = useState(null);
+    const boards = allBoards(projects, unfiled);
+    const { open, dialogs } = useTaskDialogs({ boards, users, labels });
     const add = () => setNewProject(true);
 
     return (
@@ -107,26 +134,37 @@ export default function Dashboard({ projects = [], myTasks = [], users = [], lab
             <WorkspaceInvitesBanner />
             <dl aria-label="Totals" className="grid flex-none grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-xs max-sm:rounded-[14px] xl:grid-cols-4">
                 <Stat icon={FolderKanban} label="Projects" value={projects.length} color="var(--trac-primary-800)" />
-                <Stat icon={ListChecks} label="Total tasks" value={sum(projects, 'tasks_count')} />
-                <Stat icon={CircleCheck} label="Completed" value={sum(projects, 'done_tasks_count')} color="oklch(48% 0.13 150)" />
-                <Stat icon={CircleUserRound} label="My open tasks" value={myTasks.length} color="oklch(55% 0.15 55)" />
+                <Stat icon={SquareKanban} label="Boards" value={boards.length} color="var(--trac-primary-600)" />
+                <Stat icon={CircleCheck} label="Completed" value={sum(boards, 'done_tasks_count')} color="var(--trac-success)" />
+                <Stat icon={CircleUserRound} label="My open tasks" value={myTasks.length} color="var(--trac-orange)" />
             </dl>
-            {projects.length === 0 ? (
-                <EmptyState icon={FolderKanban} title="No projects yet" text="Create a project to start adding tasks."><Button icon={Plus} onClick={add}>New project</Button></EmptyState>
+            {projects.length === 0 && unfiled.length === 0 ? (
+                <EmptyState icon={FolderKanban} title="No projects yet" text="A project holds your boards — one per meeting, per sprint, or however you work."><Button icon={Plus} onClick={add}>New project</Button></EmptyState>
             ) : (
                 <div className="flex flex-col-reverse gap-6 max-sm:gap-4 lg:flex-row lg:flex-wrap">
-                    <section className="flex min-w-0 flex-col gap-3 lg:flex-[2_1_520px]">
+                    <div className="flex min-w-0 flex-col gap-6 max-sm:gap-5 lg:flex-[2_1_520px]">
                         <div className="flex min-h-8 items-center justify-between max-sm:min-h-0">
-                            <h2 className="text-base font-semibold">Your boards</h2>
-                            <span className="text-sm text-sub max-sm:hidden">{projects.length} {projects.length === 1 ? 'project' : 'projects'}</span>
+                            <h2 className="text-base font-semibold">Your work</h2>
+                            <span className="text-sm text-sub max-sm:hidden">{sum(boards, 'tasks_count')} tasks in {boards.length} {boards.length === 1 ? 'board' : 'boards'}</span>
                         </div>
-                        {projects.map((project) => <BoardCard key={project.id} project={project} users={users} />)}
-                    </section>
+                        {projects.map((project) => <ProjectGroup key={project.id} project={project} users={users} onNewBoard={setBoardIn} />)}
+                        {unfiled.length > 0 && (
+                            <section className="flex flex-col gap-3">
+                                <div className="flex flex-wrap items-center gap-2 border-b border-hair pb-2">
+                                    <h3 className="text-[15px] font-semibold italic tracking-tight text-sub">Unfiled</h3>
+                                    <span className="flex-1 text-[13px] text-sub">Boards not yet in a project</span>
+                                </div>
+                                {unfiled.map((board) => <BoardCard key={board.id} board={board} users={users} />)}
+                            </section>
+                        )}
+                    </div>
                     <Focus tasks={myTasks} onOpen={open} />
                 </div>
             )}
             {dialogs}
             <CreateProjectModal show={newProject} onClose={() => setNewProject(false)} />
+            {/* Keyed so the form picks up the project you clicked, not the first one. */}
+            <CreateBoardModal key={boardIn?.id ?? 'none'} show={!!boardIn} project={boardIn} onClose={() => setBoardIn(null)} />
         </SidebarLayout>
     );
 }

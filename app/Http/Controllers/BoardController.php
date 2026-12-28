@@ -2,24 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\TakesWorkspaceSeat;
 use App\Models\Board;
-use App\Models\User;
+use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * A board: one kanban list of tasks, inside a project.
- *
- * Was ProjectController until the 2026_12_28 split. The Inertia page names and
- * prop keys below still say "project" — they are renamed in the UI pass, along
- * with the routes, so that this change stays database-and-models only.
+ * A board: one kanban list of tasks, inside a project. Usually one meeting's worth.
  */
 class BoardController extends Controller
 {
+    use TakesWorkspaceSeat;
+
     /**
-     * What the header, the filters and the task dialogs need on every board view.
+     * What the header, the breadcrumb, the filters and the task dialogs need on
+     * every board view.
      *
      * @return array<string, mixed>
      */
@@ -28,36 +28,57 @@ class BoardController extends Controller
         $board->loadCount(['tasks', 'tasks as done_tasks_count' => fn ($query) => $query->where('status', 'done')]);
 
         return [
-            // Without the relation, so the page is not sent the whole team record.
-            'project' => $board->withoutRelations(),
+            // Without the relations, so the page is not sent the whole team record.
+            'board' => $board->withoutRelations(),
+            // The container, for the breadcrumb. Null only for a board the backfill
+            // could not file, which the UI shows as "Unfiled".
+            'project' => $board->project?->withoutRelations(),
             // Only people in the board's team can be given its tasks.
             'users' => $board->team->users()->get(['users.id', 'users.name', 'users.email']),
             'labels' => $board->tasks()->whereNotNull('label')->distinct()->pluck('label')->sort()->values(),
         ];
     }
 
-    public function index(Request $request): Response
+    /**
+     * The board — and the link Meenits gives people for a meeting's action items.
+     *
+     * Someone opening their organisation's board for the first time has no seat on
+     * its Trac team yet, so the board is found without the team scope and the seat is
+     * taken first; otherwise a legitimate member would meet a "not found" page.
+     */
+    public function show(Request $request, int $board): Response|RedirectResponse
     {
-        $team = $request->user()->currentTeam();
-        $boards = $team ? $team->boards()->withCount('tasks')->get() : collect();
+        $model = Board::withoutGlobalScope('team')->with('team')->find($board);
+        $team = $model?->team;
+        $user = $request->user();
 
-        return Inertia::render('Projects/Index', [
-            'projects' => $boards,
-        ]);
-    }
+        if (! $team) {
+            return redirect()->route('dashboard')->with('error', 'That board no longer exists.');
+        }
 
-    public function show(Board $board): Response
-    {
-        abort_unless(auth()->user()->belongsToTeam($board->team), 403);
+        if (! $user->belongsToTeam($team)) {
+            $org = $team->meenits_org_uuid ? $this->meenitsOrg($team->meenits_org_uuid) : null;
 
-        $tasks = $board->tasks()
+            if (! $org) {
+                return redirect()->route('dashboard')
+                    ->with('error', "You don't have access to that board. Ask a workspace admin to add you.");
+            }
+
+            $this->takeSeat($user, $org);
+        } elseif ($user->currentTeam()?->id !== $team->id) {
+            // Arrived from another workspace (a Meenits link, a bookmark): switch to it,
+            // so the sidebar and every list on the page agree with what is on screen.
+            session(['current_team_id' => $team->id]);
+        }
+
+        $tasks = $model->tasks()
             ->with('assignedUser')
             ->orderBy('sort_order', 'asc')
             ->get()
             ->groupBy('status');
 
-        return Inertia::render('Projects/Show', [
-            ...$this->shared($board),
+        return Inertia::render('Boards/Show', [
+            ...$this->shared($model),
             'tasks' => [
                 'pending'     => $tasks->get('pending', collect())->values(),
                 'in-progress' => $tasks->get('in-progress', collect())->values(),
@@ -79,7 +100,7 @@ class BoardController extends Controller
         $byAssignee = $tasks->groupBy(fn ($t) => $t->assignedUser?->name ?? 'Unassigned')->map->count();
         $done = (int) ($byStatus['done'] ?? 0);
 
-        return Inertia::render('Projects/Summary', [
+        return Inertia::render('Boards/Summary', [
             ...$this->shared($board),
             'stats' => [
                 'total' => $tasks->count(),
@@ -104,7 +125,7 @@ class BoardController extends Controller
 
         $tasks = $board->tasks()->with('assignedUser')->orderBy('due_date')->get();
 
-        return Inertia::render('Projects/Timeline', [
+        return Inertia::render('Boards/Timeline', [
             ...$this->shared($board),
             'tasks' => $tasks,
         ]);
@@ -122,7 +143,7 @@ class BoardController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        return Inertia::render('Projects/Backlog', [
+        return Inertia::render('Boards/Backlog', [
             ...$this->shared($board),
             'tasks' => $tasks,
         ]);
@@ -138,7 +159,7 @@ class BoardController extends Controller
             ->orderBy('due_date')
             ->get();
 
-        return Inertia::render('Projects/Calendar', [
+        return Inertia::render('Boards/Calendar', [
             ...$this->shared($board),
             'tasks' => $tasks,
         ]);
@@ -155,7 +176,7 @@ class BoardController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        return Inertia::render('Projects/List', [
+        return Inertia::render('Boards/List', [
             ...$this->shared($board),
             'tasks' => $tasks,
         ]);
@@ -166,7 +187,7 @@ class BoardController extends Controller
     {
         abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
-        return Inertia::render('Projects/Goals', [
+        return Inertia::render('Boards/Goals', [
             ...$this->shared($board),
         ]);
     }
@@ -174,16 +195,23 @@ class BoardController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'project_id' => 'required|integer',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
         ]);
 
-        $team = $request->user()->currentTeam();
-        $board = $team->boards()->create(array_merge($validated, [
-            'user_id' => $request->user()->id,
-        ]));
+        // The Project global scope means findOrFail only matches a project in one of
+        // the user's teams, so a board cannot be filed into someone else's project.
+        $project = Project::findOrFail($validated['project_id']);
 
-        return redirect()->route('projects.show', $board)
+        $board = $project->boards()->create([
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'team_id' => $project->team_id,
+            'user_id' => $request->user()->id,
+        ]);
+
+        return redirect()->route('boards.show', $board)
             ->with('success', 'Board created');
     }
 
@@ -194,7 +222,16 @@ class BoardController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
+            'project_id' => 'nullable|integer',
         ]);
+
+        // Moving a board to another project: same scope guard as creating one.
+        if (! empty($validated['project_id']) && $validated['project_id'] != $board->project_id) {
+            $project = Project::findOrFail($validated['project_id']);
+            $validated['team_id'] = $project->team_id;
+        } else {
+            unset($validated['project_id']);
+        }
 
         $board->update($validated);
 
@@ -205,9 +242,10 @@ class BoardController extends Controller
     {
         abort_unless(auth()->user()->belongsToTeam($board->team), 403);
 
+        $project = $board->project;
         $board->delete();
 
-        return redirect()->route('dashboard')
+        return redirect()->route($project ? 'projects.show' : 'dashboard', $project ? [$project->id] : [])
             ->with('success', 'Board deleted');
     }
 }

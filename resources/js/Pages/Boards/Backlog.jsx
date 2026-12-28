@@ -1,7 +1,7 @@
 import { Inbox, SearchX } from 'lucide-react';
 import { Avatar, Button, Due, EmptyState, Panel, Priority, StatusBadge } from '@/Components/ui';
 import { TaskTitle, useTaskFilters } from '@/Components/TaskTable';
-import ProjectLayout from '@/Layouts/ProjectLayout';
+import BoardLayout from '@/Layouts/BoardLayout';
 import { matchesTask, priorityRank } from '@/lib/tasks';
 
 export default function Backlog({ tasks, users = [], labels = [] }) {
@@ -10,7 +10,7 @@ export default function Backlog({ tasks, users = [], labels = [] }) {
     const shown = sorted.filter((t) => matchesTask(t, query));
 
     return (
-        <ProjectLayout tab="backlog" tools={{ search, onSearch: setSearch, placeholder: 'Search this backlog', filters }}>
+        <BoardLayout tab="backlog" tools={{ search, onSearch: setSearch, placeholder: 'Search this backlog', filters }}>
             {({ create, open }) => {
                 if (!tasks.length) return <EmptyState icon={Inbox} title="Backlog is empty" text="Tasks that are not done yet are listed here."><Button onClick={() => create()}>Create task</Button></EmptyState>;
                 if (!shown.length) return <EmptyState icon={SearchX} title="No tasks found" text="Try fewer filters or a different search."><Button kind="stroke" onClick={clear}>Clear all</Button></EmptyState>;
@@ -31,6 +31,6 @@ export default function Backlog({ tasks, users = [], labels = [] }) {
                     </Panel>
                 );
             }}
-        </ProjectLayout>
+        </BoardLayout>
     );
 }

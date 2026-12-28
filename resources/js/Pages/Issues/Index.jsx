@@ -7,15 +7,15 @@ import useTaskDialogs from '@/Components/useTaskDialogs';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 
 // Filter name on screen, and the query parameter the server reads.
-const PARAMS = { status: 'status', label: 'label', priority: 'priority', project: 'project_id', assignee: 'assigned_to' };
-const COLUMNS = { key: 8, title: 30, project: 16, status: 12, priority: 10, label: 12, assignee: 12 };
+const PARAMS = { status: 'status', label: 'label', priority: 'priority', board: 'board_id', assignee: 'assigned_to' };
+const COLUMNS = { key: 8, title: 30, board: 16, status: 12, priority: 10, label: 12, assignee: 12 };
 
-export default function Index({ tasks, labels = [], projects = [], users = [], filters = {} }) {
+export default function Index({ tasks, labels = [], boards = [], users = [], filters = {} }) {
     const [values, setValues] = useState(() => ({
         search: filters.search ?? '',
         ...Object.fromEntries(Object.values(PARAMS).map((p) => [p, filters[p] ?? ''])),
     }));
-    const { create, open, dialogs } = useTaskDialogs({ projects, users, labels });
+    const { create, open, dialogs } = useTaskDialogs({ boards, users, labels });
     const timer = useRef();
     const latest = useRef(values);
     useEffect(() => () => clearTimeout(timer.current), []);
@@ -32,7 +32,7 @@ export default function Index({ tasks, labels = [], projects = [], users = [], f
     };
     const clearAll = () => change(Object.fromEntries(Object.keys(values).map((k) => [k, ''])));
 
-    const canCreate = projects.length > 0;
+    const canCreate = boards.length > 0;
     const filtering = Object.values(values).some((v) => String(v).trim() !== '');
     const page = (label, href) => (href
         ? <Button kind="stroke" href={href} preserveState preserveScroll>{label}</Button>
@@ -52,7 +52,7 @@ export default function Index({ tasks, labels = [], projects = [], users = [], f
                     placeholder="Search issues"
                     filters={Object.entries(PARAMS).map(([name, param]) => {
                         const [icon, label, options] = FILTERS[name];
-                        return { icon, label, value: values[param], onChange: (v) => change({ [param]: v }), options: options({ labels, projects, users }) };
+                        return { icon, label, value: values[param], onChange: (v) => change({ [param]: v }), options: options({ labels, boards, users }) };
                     })}
                 />
             )}

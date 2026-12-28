@@ -1,7 +1,7 @@
 import { Flag, LayoutDashboard } from 'lucide-react';
 import { Avatar, Button, EmptyState, Panel, Progress, StatusBadge, StatusDot } from '@/Components/ui';
 import { TaskTitle } from '@/Components/TaskTable';
-import ProjectLayout from '@/Layouts/ProjectLayout';
+import BoardLayout from '@/Layouts/BoardLayout';
 import { PRIORITIES, STATUSES } from '@/lib/tasks';
 
 function Line({ label, value, max, color }) {
@@ -22,9 +22,9 @@ export default function Summary({ stats, byStatus, byPriority, byAssignee, recen
     const peopleMax = Math.max(1, ...people.map(([, n]) => n));
 
     return (
-        <ProjectLayout tab="summary">
+        <BoardLayout tab="summary">
             {({ create, open }) => (!stats.total ? (
-                <EmptyState icon={LayoutDashboard} title="No tasks yet" text="Add the first task and this page will show how the project is going.">
+                <EmptyState icon={LayoutDashboard} title="No tasks yet" text="Add the first task and this page will show how the board is going.">
                     <Button onClick={() => create()}>Create task</Button>
                 </EmptyState>
             ) : (
@@ -78,6 +78,6 @@ export default function Summary({ stats, byStatus, byPriority, byAssignee, recen
                     </Panel>
                 </>
             ))}
-        </ProjectLayout>
+        </BoardLayout>
     );
 }

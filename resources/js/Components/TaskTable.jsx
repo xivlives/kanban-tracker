@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CircleDot, Flag, FolderKanban, Tag, User } from 'lucide-react';
-import { Due, LabelBadge, MeetingMark, Person, Priority, ProjectName, StatusBadge } from '@/Components/ui';
+import { BoardName, Due, LabelBadge, MeetingMark, Person, Priority, StatusBadge } from '@/Components/ui';
 import { fromMeeting, PRIORITIES, STATUSES } from '@/lib/tasks';
 
 /** A task's title as a button, with the lime mark when it came from a meeting. */
@@ -22,7 +22,7 @@ export function TaskTitle({ task, onOpen, wrap }) {
 const COLUMNS = {
     key: ['Key', (t) => <span className="text-[13px] font-medium text-sub">{t.task_key}</span>],
     title: ['Task', (t, onOpen) => <TaskTitle task={t} onOpen={onOpen} />],
-    project: ['Project', (t) => <ProjectName project={t.project} className="max-w-full" />],
+    board: ['Board', (t) => <BoardName board={t.board} className="max-w-full" />],
     status: ['Status', (t) => <StatusBadge status={t.status} />],
     priority: ['Priority', (t) => <Priority value={t.priority} />],
     label: ['Label', (t) => <LabelBadge label={t.label} />],
@@ -55,7 +55,7 @@ export function TaskTable({ tasks, columns, minWidth = 720, caption, onOpen }) {
 }
 
 export const FILTERS = {
-    project: [FolderKanban, 'Project', ({ projects }) => projects.map((p) => ({ value: p.id, label: p.name }))],
+    board: [FolderKanban, 'Board', ({ boards }) => boards.map((b) => ({ value: b.id, label: b.name }))],
     status: [CircleDot, 'Status', () => STATUSES.map((s) => ({ value: s.id, label: s.label }))],
     priority: [Flag, 'Priority', () => PRIORITIES.map((p) => ({ value: p.id, label: p.label }))],
     label: [Tag, 'Label', ({ labels }) => labels.map((l) => ({ value: l, label: l }))],

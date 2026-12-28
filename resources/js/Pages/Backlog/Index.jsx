@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ArrowRight, Inbox, Plus, SearchX } from 'lucide-react';
-import { Avatar, Button, EmptyState, Priority, ProjectName, Tools } from '@/Components/ui';
+import { Avatar, BoardName, Button, EmptyState, Priority, Tools } from '@/Components/ui';
 import { TaskTitle, useTaskFilters } from '@/Components/TaskTable';
 import useTaskDialogs from '@/Components/useTaskDialogs';
 import SidebarLayout from '@/Layouts/SidebarLayout';
 import { matchesTask } from '@/lib/tasks';
 
-export default function Index({ tasks = [], labels = [], projects = [], users = [] }) {
-    const { search, setSearch, query, clear, filters } = useTaskFilters(['label', 'project'], { labels, projects });
-    const { create, open, dialogs } = useTaskDialogs({ projects, users, labels });
+export default function Index({ tasks = [], labels = [], boards = [], users = [] }) {
+    const { search, setSearch, query, clear, filters } = useTaskFilters(['label', 'board'], { labels, boards });
+    const { create, open, dialogs } = useTaskDialogs({ boards, users, labels });
     const [starting, setStarting] = useState(null);
     const shown = tasks.filter((t) => matchesTask(t, query));
-    const canCreate = projects.length > 0;
+    const canCreate = boards.length > 0;
 
     const start = (task) => router.patch(route('tasks.updateStatus', task.id), { status: 'in-progress' }, {
         preserveScroll: true,
@@ -23,7 +23,7 @@ export default function Index({ tasks = [], labels = [], projects = [], users = 
     return (
         <SidebarLayout
             title="Backlog"
-            sub="Tasks waiting to start, from all your projects"
+            sub="Tasks waiting to start, from all your boards"
             actions={canCreate && <Button icon={Plus} onClick={() => create()}>Create task</Button>}
             fab={canCreate ? { label: 'Create task', onClick: () => create() } : undefined}
         >
@@ -50,11 +50,11 @@ export default function Index({ tasks = [], labels = [], projects = [], users = 
                                     <TaskTitle task={t} onOpen={open} wrap />
                                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-sub sm:hidden">
                                         <span className="font-medium">{t.task_key}</span>
-                                        <ProjectName project={t.project} />
+                                        <BoardName board={t.board} />
                                         <Priority value={t.priority} />
                                     </span>
                                 </span>
-                                <span className="w-[146px] flex-none text-[13px] text-sub max-lg:hidden"><ProjectName project={t.project} className="max-w-full" /></span>
+                                <span className="w-[146px] flex-none text-[13px] text-sub max-lg:hidden"><BoardName board={t.board} className="max-w-full" /></span>
                                 <span className="w-[84px] flex-none max-sm:hidden"><Priority value={t.priority} /></span>
                                 <span className="flex w-7 flex-none max-sm:hidden">{t.assigned_user && <Avatar name={t.assigned_user.name} size={28} />}</span>
                                 <Button kind="stroke" disabled={starting === t.id} onClick={() => start(t)} aria-label={`Start ${t.title}`} className="h-8 flex-none px-3 max-sm:h-11 max-sm:w-11 max-sm:px-0">

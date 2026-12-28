@@ -6,6 +6,7 @@ use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\IssueController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\BoardController;
+use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TeamController;
@@ -59,9 +60,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Join a Meenits org's Trac workspace (Stage F — unified org workspaces).
     Route::post('workspaces/{meenitsOrgUuid}/join', [WorkspaceController::class, 'join'])
         ->name('workspaces.join');
-    // Where Meenits sends people to see a meeting's action items on the board.
-    Route::get('boards/{board}', [WorkspaceController::class, 'openBoard'])
-        ->whereNumber('board')->name('boards.open');
 
     // Team members (settings)
     Route::get('team/members', [TeamMemberController::class, 'index'])->name('team.members.index');
@@ -72,19 +70,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('team/invitations', [TeamInvitationController::class, 'store'])->name('team.invitations.store');
     Route::delete('team/invitations/{invitation}', [TeamInvitationController::class, 'destroy'])->name('team.invitations.destroy');
 
-    // Projects
-    // URIs and route names still say "projects"; they point at boards and are
-    // renamed in the UI pass. The route parameter is {board} so implicit binding
-    // resolves against App\Models\Board.
-    Route::resource('projects', BoardController::class)->parameters(['projects' => 'board']);
-    // Project-scoped views (Jira-style tabs): Summary · Timeline · Board · Calendar · List · Goals
-    Route::get('projects/{board}/summary', [BoardController::class, 'summary'])->name('projects.summary');
-    Route::get('projects/{board}/timeline', [BoardController::class, 'timeline'])->name('projects.timeline');
-    Route::get('projects/{board}/backlog', [BoardController::class, 'backlog'])->name('projects.backlog');
-    Route::get('projects/{board}/calendar', [BoardController::class, 'calendar'])->name('projects.calendar');
-    Route::get('projects/{board}/list', [BoardController::class, 'list'])->name('projects.list');
-    Route::get('projects/{board}/goals', [BoardController::class, 'goals'])->name('projects.goals');
-    
+    // Projects — the containers boards sit in.
+    Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
+    Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::get('projects/{project}', [ProjectController::class, 'show'])->whereNumber('project')->name('projects.show');
+    Route::put('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
+    Route::delete('projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
+
+    // Boards. `boards.show` is also the link Meenits gives people for a meeting's
+    // action items, so a board URL saved before this split still opens the board.
+    Route::post('boards', [BoardController::class, 'store'])->name('boards.store');
+    Route::get('boards/{board}', [BoardController::class, 'show'])->whereNumber('board')->name('boards.show');
+    Route::put('boards/{board}', [BoardController::class, 'update'])->name('boards.update');
+    Route::delete('boards/{board}', [BoardController::class, 'destroy'])->name('boards.destroy');
+    // Board views (Jira-style tabs): Summary · Timeline · Board · Backlog · Calendar · List · Goals
+    Route::get('boards/{board}/summary', [BoardController::class, 'summary'])->name('boards.summary');
+    Route::get('boards/{board}/timeline', [BoardController::class, 'timeline'])->name('boards.timeline');
+    Route::get('boards/{board}/backlog', [BoardController::class, 'backlog'])->name('boards.backlog');
+    Route::get('boards/{board}/calendar', [BoardController::class, 'calendar'])->name('boards.calendar');
+    Route::get('boards/{board}/list', [BoardController::class, 'list'])->name('boards.list');
+    Route::get('boards/{board}/goals', [BoardController::class, 'goals'])->name('boards.goals');
+
     // Tasks
     Route::post('tasks', [TaskController::class, 'store'])->name('tasks.store');
     Route::put('tasks/{task}', [TaskController::class, 'update'])->name('tasks.update');

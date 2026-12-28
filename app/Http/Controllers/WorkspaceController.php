@@ -2,20 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Board;
-use App\Models\Team;
-use App\Models\User;
+use App\Http\Controllers\Concerns\TakesWorkspaceSeat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Joining a Meenits org's Trac workspace (Stage F). The Meenits org is the canonical,
- * suite-wide workspace; here a member who signed in via SSO claims their seat on the
- * matching Trac team. Gated by the session org list (set at login) so a user can only
- * join workspaces they actually belong to on Meenits.
+ * Joining a Meenits org's Trac workspace (Stage F — unified org workspaces). A member
+ * who signed in via SSO claims their seat on the matching Trac team.
+ *
+ * Opening a board link from Meenits takes a seat the same way; that lives on
+ * BoardController@show, so /boards/{id} is both the deep link and the board.
  */
 class WorkspaceController extends Controller
 {
+    use TakesWorkspaceSeat;
+
     public function join(Request $request, string $meenitsOrgUuid): RedirectResponse
     {
         $user = $request->user();
@@ -26,57 +27,5 @@ class WorkspaceController extends Controller
         $team = $this->takeSeat($user, $org);
 
         return redirect()->route('dashboard')->with('success', "You've joined {$team->name}.");
-    }
-
-    /**
-     * The link Meenits gives people for a meeting's board. Someone opening their
-     * organisation's board for the first time has no seat on its Trac team yet, so a
-     * plain board link would be a "not found" page. Same gate as join().
-     */
-    public function openBoard(Request $request, int $board): RedirectResponse
-    {
-        $user = $request->user();
-        $model = Board::withoutGlobalScope('team')->with('team')->find($board);
-        $team = $model?->team;
-
-        if ($team && $user->belongsToTeam($team)) {
-            session(['current_team_id' => $team->id]);
-
-            return redirect()->route('projects.show', $model->id);
-        }
-
-        $org = $team?->meenits_org_uuid ? $this->meenitsOrg($team->meenits_org_uuid) : null;
-
-        if ($org) {
-            $this->takeSeat($user, $org);
-
-            return redirect()->route('projects.show', $model->id);
-        }
-
-        return redirect()->route('dashboard')->with('error', "You don't have access to that board. Ask a workspace admin to add you.");
-    }
-
-    /** One of the user's Meenits team workspaces (captured at sign-in), or null. */
-    private function meenitsOrg(string $uuid): ?array
-    {
-        return collect(session('meenits_orgs', []))->first(
-            fn ($o) => ($o['uuid'] ?? null) === $uuid && ($o['type'] ?? null) === 'team'
-        );
-    }
-
-    private function takeSeat(User $user, array $org): Team
-    {
-        $role = Team::mapMeenitsRole($org['role'] ?? 'member');
-
-        // Provision the team on first join (this user becomes its owner), or reuse it.
-        $team = Team::findOrCreateForMeenitsOrg($org['uuid'], $org['name'] ?? 'Workspace', $user, $role);
-
-        if (! $team->hasMember($user)) {
-            $team->users()->attach($user->id, ['role' => $role, 'joined_at' => now()]);
-        }
-
-        session(['current_team_id' => $team->id]);
-
-        return $team;
     }
 }

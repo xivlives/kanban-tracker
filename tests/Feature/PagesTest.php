@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Board;
+use App\Models\Project;
 use App\Models\Report;
 use App\Models\Team;
 use App\Models\User;
@@ -19,6 +20,8 @@ class PagesTest extends TestCase
 
     private User $user;
 
+    private Project $project;
+
     private Board $board;
 
     protected function setUp(): void
@@ -34,7 +37,8 @@ class PagesTest extends TestCase
 
         $this->user = User::factory()->create();
         $team = Team::createPersonalFor($this->user);
-        $this->board = $team->boards()->create(['name' => 'Website', 'user_id' => $this->user->id]);
+        $this->project = $team->projects()->create(['name' => 'Client work', 'user_id' => $this->user->id]);
+        $this->board = $this->project->boards()->create(['name' => 'Website', 'team_id' => $team->id, 'user_id' => $this->user->id]);
         $this->actingAs($this->user);
     }
 
@@ -50,12 +54,13 @@ class PagesTest extends TestCase
             ['profile.edit', 'Profile/Edit'],
             ['projects.index', 'Projects/Index'],
             ['projects.show', 'Projects/Show'],
-            ['projects.summary', 'Projects/Summary'],
-            ['projects.timeline', 'Projects/Timeline'],
-            ['projects.backlog', 'Projects/Backlog'],
-            ['projects.calendar', 'Projects/Calendar'],
-            ['projects.list', 'Projects/List'],
-            ['projects.goals', 'Projects/Goals'],
+            ['boards.show', 'Boards/Show'],
+            ['boards.summary', 'Boards/Summary'],
+            ['boards.timeline', 'Boards/Timeline'],
+            ['boards.backlog', 'Boards/Backlog'],
+            ['boards.calendar', 'Boards/Calendar'],
+            ['boards.list', 'Boards/List'],
+            ['boards.goals', 'Boards/Goals'],
         ];
     }
 
@@ -63,7 +68,11 @@ class PagesTest extends TestCase
     public function test_page_opens(string $route, string $component): void
     {
         $this->board->tasks()->create(['title' => 'Draft', 'status' => 'pending', 'due_date' => now()->addDay()]);
-        $params = str_starts_with($route, 'projects.') && $route !== 'projects.index' ? [$this->board] : [];
+        $params = match (true) {
+            str_starts_with($route, 'boards.') => [$this->board],
+            $route === 'projects.show' => [$this->project],
+            default => [],
+        };
 
         $this->get(route($route, $params))
             ->assertOk()

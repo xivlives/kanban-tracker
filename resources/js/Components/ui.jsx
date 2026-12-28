@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Dialog as HDialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { Calendar, ChevronDown, Flag, Search, SlidersHorizontal, X, Zap } from 'lucide-react';
 import { useId, useState } from 'react';
-import { avatarColors, dueInfo, labelColors, priorityOf, projectColor, statusOf, STATUSES } from '@/lib/tasks';
+import { avatarColors, boardColor, dueInfo, labelColors, priorityOf, statusOf, STATUSES } from '@/lib/tasks';
 
 export const cx = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -236,8 +236,8 @@ export function Due({ value, done, relative, icon, empty = 'No date', className 
     );
 }
 
-export const ProjectName = ({ project, className }) => project
-    ? <span className={cx('inline-flex min-w-0 items-center gap-1.5', className)}><Dot color={projectColor(project.id)} size={7} /><span className="truncate">{project.name}</span></span>
+export const BoardName = ({ board, className }) => board
+    ? <span className={cx('inline-flex min-w-0 items-center gap-1.5', className)}><Dot color={boardColor(board.id)} size={7} /><span className="truncate">{board.name}</span></span>
     : null;
 
 /** One bar split by status, done first. `counts` is keyed by status id. */

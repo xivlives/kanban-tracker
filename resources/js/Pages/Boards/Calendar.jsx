@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Avatar, Button, cx, FilterSelect, IconButton, StatusDot } from '@/Components/ui';
 import { useTaskFilters } from '@/Components/TaskTable';
-import ProjectLayout from '@/Layouts/ProjectLayout';
+import BoardLayout from '@/Layouts/BoardLayout';
 import { addDays, dayOf, isoDay, longDay, matchesTask, shortDay, statusOf, toDate, today } from '@/lib/tasks';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -30,7 +30,7 @@ export default function Calendar({ tasks, users = [], labels = [] }) {
     const undated = byDay.none ?? [];
 
     return (
-        <ProjectLayout tab="calendar">
+        <BoardLayout tab="calendar">
             {({ open }) => (
                 <>
                     <div className="flex flex-wrap items-center gap-2.5">
@@ -95,6 +95,6 @@ export default function Calendar({ tasks, users = [], labels = [] }) {
                     </div>
                 </>
             )}
-        </ProjectLayout>
+        </BoardLayout>
     );
 }

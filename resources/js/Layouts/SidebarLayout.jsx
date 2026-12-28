@@ -9,7 +9,7 @@ import TracLogo from '@/Components/TracLogo';
 import CreateProjectModal from '@/Components/CreateProjectModal';
 import ToastManager from '@/Components/ToastManager';
 import { Avatar, cx, Dot } from '@/Components/ui';
-import { projectColor } from '@/lib/tasks';
+import { boardColor } from '@/lib/tasks';
 
 const STORE = 'meenitstrac.sidebar';
 const readCollapsed = () => {
@@ -40,10 +40,22 @@ const menuItem = 'flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2.5 
 
 /** Sidebar contents, shared by the desktop column and the phone drawer. */
 function SidebarBody({ wide, onToggle, onClose, onNewProject }) {
-    const { auth, sidebarProjects = [], currentTeam, teams = [] } = usePage().props;
-    const boards = route().current('projects.*');
-    const currentId = route().params?.project;
+    const { auth, sidebarProjects = [], currentTeam, teams = [], board: openBoard, project: openProject } = usePage().props;
+    const inProjects = route().current('projects.*') || route().current('boards.*');
+    // Which project is open: the one named by the page, else the one holding the open
+    // board. Route params come back as strings, and are absent on most pages.
+    const param = (name) => (route().params?.[name] ? Number(route().params[name]) : null);
+    const currentProjectId = openProject?.id ?? openBoard?.project_id ?? param('project');
+    const currentBoardId = openBoard?.id ?? param('board');
     const [open, setOpen] = useState(true);
+    // Only the project you are in shows its boards; six projects must not mean forty rows.
+    const [expanded, setExpanded] = useState(() => (currentProjectId ? [Number(currentProjectId)] : []));
+    const toggleProject = (id) => setExpanded((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+
+    // Moving to a board in another project opens that project's group.
+    useEffect(() => {
+        if (currentProjectId) setExpanded((ids) => (ids.includes(Number(currentProjectId)) ? ids : [...ids, Number(currentProjectId)]));
+    }, [currentProjectId]);
     const is = (name) => route().current(name);
     const teamName = currentTeam?.name ?? 'My workspace';
 
@@ -93,30 +105,78 @@ function SidebarBody({ wide, onToggle, onClose, onNewProject }) {
             <nav aria-label="Main" className="scrollbar-none flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-4 pt-0.5">
                 <Group wide={wide}>Planning</Group>
                 <NavItem wide={wide} icon={LayoutDashboard} name="Dashboard" href={route('dashboard')} active={is('dashboard')} />
-                <button
-                    type="button"
-                    onClick={() => (wide ? setOpen(!open) : onToggle())}
-                    aria-expanded={wide ? open : undefined}
-                    aria-label={wide ? undefined : 'Boards'}
-                    title={wide ? undefined : 'Boards'}
-                    className={cx(itemClass(boards, wide), 'flex-none')}
-                >
-                    <FolderKanban size={18} strokeWidth={boards ? 2 : 1.8} aria-hidden className={cx('flex-none', boards && 'text-trac-lime')} />
-                    {wide && <><span className="flex-1">Boards</span><ChevronDown size={16} aria-hidden className={cx('text-white/70 transition-transform', !open && '-rotate-90')} /></>}
-                </button>
+                {/* The label opens the project list; the chevron only folds the tree away. */}
+                <div className={cx(itemClass(inProjects, wide), 'flex-none gap-0 p-0', wide && 'pr-1.5')}>
+                    <Link
+                        href={route('projects.index')}
+                        aria-label={wide ? undefined : 'Projects'}
+                        title={wide ? undefined : 'Projects'}
+                        aria-current={is('projects.index') ? 'page' : undefined}
+                        className={cx('flex h-full min-w-0 flex-1 items-center gap-2.5', wide ? 'pl-2.5' : 'justify-center')}
+                    >
+                        <FolderKanban size={18} strokeWidth={inProjects ? 2 : 1.8} aria-hidden className={cx('flex-none', inProjects && 'text-trac-lime')} />
+                        {wide && <span className="truncate">Projects</span>}
+                    </Link>
+                    {wide && (
+                        <button
+                            type="button"
+                            onClick={() => setOpen(!open)}
+                            aria-expanded={open}
+                            aria-label={`${open ? 'Hide' : 'Show'} projects`}
+                            className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+                        >
+                            <ChevronDown size={16} aria-hidden className={cx('transition-transform', !open && '-rotate-90')} />
+                        </button>
+                    )}
+                </div>
                 {wide && open && (
                     <div className="flex flex-col gap-0.5 pl-5">
                         {sidebarProjects.map((p) => {
-                            const on = boards && String(currentId) === String(p.id);
+                            const here = Number(currentProjectId) === p.id;
+                            const showBoards = expanded.includes(p.id);
+                            const boards = p.boards ?? [];
                             return (
-                                <Link
-                                    key={p.id}
-                                    href={route('projects.show', p.id)}
-                                    aria-current={on ? 'page' : undefined}
-                                    className={cx('flex h-[34px] flex-none items-center gap-2.5 rounded-lg px-3 text-sm max-lg:h-11', on ? 'bg-white/10 font-medium text-white' : 'text-white/[.78] hover:bg-white/10 hover:text-white')}
-                                >
-                                    <Dot color={projectColor(p.id)} /><span className="truncate">{p.name}</span>
-                                </Link>
+                                <div key={p.id} className="flex flex-col gap-0.5">
+                                    <div className={cx('flex flex-none items-center rounded-lg pr-1', here ? 'bg-white/10' : 'hover:bg-white/10')}>
+                                        <Link
+                                            href={route('projects.show', p.id)}
+                                            aria-current={here && !currentBoardId ? 'page' : undefined}
+                                            className={cx('flex h-[34px] min-w-0 flex-1 items-center gap-2.5 rounded-lg pl-3 text-sm max-lg:h-11', here ? 'font-medium text-white' : 'text-white/[.78] hover:text-white')}
+                                        >
+                                            <Dot color={boardColor(p.id)} /><span className="truncate">{p.name}</span>
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleProject(p.id)}
+                                            aria-expanded={showBoards}
+                                            aria-label={`${showBoards ? 'Hide' : 'Show'} boards in ${p.name}`}
+                                            className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-md text-white/60 hover:bg-white/10 hover:text-white"
+                                        >
+                                            <ChevronDown size={14} aria-hidden className={cx('transition-transform', !showBoards && '-rotate-90')} />
+                                        </button>
+                                    </div>
+                                    {showBoards && (
+                                        <div className="ml-[13px] flex flex-col gap-0.5 border-l border-white/[.16] pl-2">
+                                            <span className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-[.06em] text-trac-200/80">
+                                                Boards{boards.length ? ` · ${boards.length}` : ''}
+                                            </span>
+                                            {boards.map((b) => {
+                                                const on = Number(currentBoardId) === b.id;
+                                                return (
+                                                    <Link
+                                                        key={b.id}
+                                                        href={route('boards.show', b.id)}
+                                                        aria-current={on ? 'page' : undefined}
+                                                        className={cx('flex h-[30px] flex-none items-center rounded-lg px-2.5 text-[13px] max-lg:h-11', on ? 'bg-trac-lime/15 font-semibold text-trac-lime' : 'text-white/[.72] hover:bg-white/10 hover:text-white')}
+                                                    >
+                                                        <span className="truncate">{b.name}</span>
+                                                    </Link>
+                                                );
+                                            })}
+                                            {!boards.length && <span className="px-2.5 pb-1 text-[13px] text-white/50">No boards yet</span>}
+                                        </div>
+                                    )}
+                                </div>
                             );
                         })}
                         <button type="button" onClick={onNewProject} className="flex h-[34px] flex-none items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-white/[.78] hover:bg-white/10 hover:text-white max-lg:h-11">

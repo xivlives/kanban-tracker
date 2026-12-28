@@ -5,13 +5,13 @@ import { Button, Dialog, Field, Two } from '@/Components/ui';
 import { PRIORITIES, statusOf } from '@/lib/tasks';
 
 /**
- * New task. On a board the project is fixed; from the workspace lists the person picks one of `projects`.
+ * New task. On a board that board is fixed; from the workspace lists the person picks one of `boards`.
  * Mount it only while it is open, so each task starts from an empty form.
  */
-export default function CreateTaskModal({ onClose, project, projects = [], users = [], labels = [], status = 'pending' }) {
+export default function CreateTaskModal({ onClose, board, boards = [], users = [], labels = [], status = 'pending' }) {
     const listId = useId();
     const { data, setData, post, processing, errors } = useForm({
-        project_id: project?.id ?? projects[0]?.id ?? '',
+        board_id: board?.id ?? boards[0]?.id ?? '',
         title: '', description: '', status, label: '', priority: 'medium', assigned_to: '', due_date: '',
     });
     const set = (key) => (e) => setData(key, e.target.value);
@@ -23,16 +23,16 @@ export default function CreateTaskModal({ onClose, project, projects = [], users
     return (
         <Dialog
             onClose={onClose} onSubmit={submit} title="Create task" width={560}
-            sub={project ? `It will be added to ${project.name}, in ${statusOf(status).label}.` : undefined}
+            sub={board ? `It will be added to ${board.name}, in ${statusOf(status).label}.` : undefined}
             footer={<>
                 <Button kind="stroke" onClick={onClose} className="max-sm:hidden">Cancel</Button>
                 <Button type="submit" disabled={processing} className="max-sm:btn-touch max-sm:w-full">{processing ? 'Creating…' : 'Create task'}</Button>
             </>}
         >
             <Field label="Title" placeholder="What needs doing?" value={data.title} onChange={set('title')} error={errors.title} maxLength={255} required autoFocus />
-            {!project && (
-                <Field label="Project" as="select" value={data.project_id} onChange={set('project_id')} error={errors.project_id} required>
-                    {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {!board && (
+                <Field label="Board" as="select" value={data.board_id} onChange={set('board_id')} error={errors.board_id} required>
+                    {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </Field>
             )}
             <Field label="Description" as="textarea" rows={3} placeholder="Add any detail the owner will need" value={data.description} onChange={set('description')} error={errors.description} />

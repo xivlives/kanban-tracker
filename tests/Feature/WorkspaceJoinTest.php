@@ -109,11 +109,11 @@ class WorkspaceJoinTest extends TestCase
 
         $this->actingAs($user)
             ->withSession(['meenits_orgs' => [['uuid' => 'org-1', 'name' => 'Acme', 'type' => 'team', 'role' => 'member']]])
-            ->get(route('boards.open', $board->id))
-            ->assertRedirect(route('projects.show', $board->id));
+            ->get(route('boards.show', $board->id))
+            ->assertOk();
 
         $this->assertTrue($board->team->hasMember($user));
-        $this->get(route('projects.show', $board->id))->assertOk();
+        $this->get(route('boards.show', $board->id))->assertOk();
     }
 
     public function test_opening_a_board_from_meenits_does_not_let_an_outsider_in(): void
@@ -122,10 +122,10 @@ class WorkspaceJoinTest extends TestCase
         $user = $this->member();
 
         $this->actingAs($user)->withSession(['meenits_orgs' => []])
-            ->get(route('boards.open', $board->id))
+            ->get(route('boards.show', $board->id))
             ->assertRedirect(route('dashboard'));
 
         $this->assertFalse($board->team->hasMember($user));
-        $this->get(route('boards.open', 999999))->assertRedirect(route('dashboard'));
+        $this->get(route('boards.show', 999999))->assertRedirect(route('dashboard'));
     }
 }
