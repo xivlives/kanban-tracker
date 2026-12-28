@@ -24,6 +24,12 @@ return new class extends Migration
         // 1. Rename the old table to what it has always actually been.
         Schema::rename('projects', 'boards');
 
+        // MySQL carries a table's foreign-key names through a rename, so `boards`
+        // still answers to `projects_team_id_foreign` — and the new `projects`
+        // table below wants that name. Constraint names are unique per schema, so
+        // the rename has to be finished by hand.
+        $this->renameForeignKeys('boards', ['team_id' => 'teams', 'user_id' => 'users']);
+
         Schema::table('tasks', function (Blueprint $table) {
             $table->renameColumn('project_id', 'board_id');
         });
@@ -71,6 +77,40 @@ return new class extends Migration
         });
 
         Schema::rename('boards', 'projects');
+
+        $this->renameForeignKeys('projects', ['team_id' => 'teams', 'user_id' => 'users']);
+    }
+
+    /**
+     * Give a renamed table's foreign keys the names the table's own name implies,
+     * so a later migration can use the names it just gave up. MySQL only: SQLite
+     * does not name foreign keys, and renaming a table there carries nothing over.
+     *
+     * @param  array<string, string>  $columns  column => referenced table
+     */
+    private function renameForeignKeys(string $table, array $columns): void
+    {
+        if (DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
+        foreach ($columns as $column => $references) {
+            $current = DB::selectOne(
+                'SELECT CONSTRAINT_NAME AS name FROM information_schema.KEY_COLUMN_USAGE
+                 WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+                   AND REFERENCED_TABLE_NAME IS NOT NULL',
+                [$table, $column]
+            )?->name;
+
+            $wanted = "{$table}_{$column}_foreign";
+
+            if (! $current || $current === $wanted) {
+                continue;
+            }
+
+            Schema::table($table, fn (Blueprint $t) => $t->dropForeign($current));
+            Schema::table($table, fn (Blueprint $t) => $t->foreign($column)->references('id')->on($references)->cascadeOnDelete());
+        }
     }
 
     /** One "General" project per team, holding every board that team has today. */
