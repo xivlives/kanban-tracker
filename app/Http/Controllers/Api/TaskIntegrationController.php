@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\WorkspaceMembership;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -82,6 +83,14 @@ class TaskIntegrationController extends Controller
             // The Meenits org owner's identity — lets a platform/service caller own & route
             // the team without being the human connector (Stage F, Part 2).
             'workspace.owner_meenits_user_id' => ['nullable', 'integer'],
+            // Who is in that Meenits org. Trac mirrors it so the workspace is not a
+            // room of one: whoever already has a Trac account is seated, and the rest
+            // are held as pending invitations until they first sign in.
+            'workspace.members' => ['nullable', 'array', 'max:500'],
+            'workspace.members.*.meenits_user_id' => ['nullable', 'integer'],
+            'workspace.members.*.email' => ['nullable', 'email', 'max:255'],
+            'workspace.members.*.name' => ['nullable', 'string', 'max:255'],
+            'workspace.members.*.role' => ['nullable', 'string', 'max:50'],
         ]);
 
         $tokenUser = $request->user();
@@ -99,6 +108,15 @@ class TaskIntegrationController extends Controller
                 'tasks' => [],
                 'count' => 0,
             ], 200);
+        }
+
+        // Mirror the org's roster onto the workspace before anything is filed in it,
+        // so the people the tasks are for can actually be assigned and can see them.
+        // Only for a team workspace: a personal one is a room of one by definition.
+        $members = $data['workspace']['members'] ?? null;
+
+        if ($members && ($data['workspace']['type'] ?? null) === 'team') {
+            app(WorkspaceMembership::class)->syncOrgMembers($team, $members, $tokenUser);
         }
 
         // The 'team' global scope keys off the web guard, which is absent on a token

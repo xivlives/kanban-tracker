@@ -9,7 +9,10 @@ class TeamInvitation extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['team_id', 'email', 'role', 'token', 'invited_by', 'expires_at', 'accepted_at'];
+    protected $fillable = [
+        'team_id', 'email', 'meenits_user_id', 'role', 'source',
+        'token', 'invited_by', 'expires_at', 'accepted_at',
+    ];
 
     protected $casts = [
         'expires_at' => 'datetime',

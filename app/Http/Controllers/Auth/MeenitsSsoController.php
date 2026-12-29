@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\WorkspaceMembership;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -233,13 +234,27 @@ class MeenitsSsoController extends Controller
     }
 
     /**
-     * Fetch the user's Meenits organizations with their fresh OAuth token and stash them
-     * in the session. Powers the "join this org's workspace" prompts (the org is the
-     * canonical, suite-wide workspace). Best-effort — never blocks login. See SSO_PLAN.md F.
+     * Fetch the user's Meenits organizations with their fresh OAuth token, keep them, and
+     * seat the person in the Trac workspace of every org that has one.
+     *
+     * The list used to live in the session alone, so a session restored from a
+     * "remember me" cookie — which is most of them, since Auth::login passes
+     * remember: true — knew of no orgs at all: the dashboard's join prompt went
+     * quiet and a board click could not place the person. It is now written to
+     * the row as well, and the seats are taken here rather than being deferred
+     * until something needs them.
+     *
+     * Best-effort — never blocks login. See SSO_PLAN.md F.
      */
     private function cacheMeenitsOrganizations(?string $token): void
     {
         if (! $token) {
+            return;
+        }
+
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
             return;
         }
 
@@ -249,11 +264,40 @@ class MeenitsSsoController extends Controller
                 ->acceptJson()
                 ->get((string) config('services.meenits.organizations_url'));
 
-            if ($response->successful()) {
-                session(['meenits_orgs' => $response->json()]);
+            if (! $response->successful()) {
+                // This used to fail in silence, which is how a misconfigured
+                // organizations_url survived in production unnoticed.
+                Log::warning('Meenits organizations request refused', [
+                    'status' => $response->status(),
+                    'url' => (string) config('services.meenits.organizations_url'),
+                    'user_id' => $user->id,
+                ]);
+
+                return;
+            }
+
+            $orgs = $response->json();
+
+            if (! is_array($orgs)) {
+                Log::warning('Meenits organizations response was not a list', ['user_id' => $user->id]);
+
+                return;
+            }
+
+            $user->rememberMeenitsOrgs($orgs);
+
+            $landing = app(WorkspaceMembership::class)->joinForUser($user, $orgs);
+
+            // Land in the org's workspace rather than the personal one. Only on
+            // sign-in: a deliberate switch later is the person's own and stands.
+            if ($landing) {
+                session(['current_team_id' => $landing->id]);
             }
         } catch (Throwable $e) {
-            Log::info('Could not fetch Meenits organizations', ['error' => $e->getMessage()]);
+            Log::warning('Could not fetch Meenits organizations', [
+                'error' => $e->getMessage(),
+                'user_id' => $user->id,
+            ]);
         }
     }
 }

@@ -111,7 +111,9 @@ export default function Members({ team, members = [], invitations = [], canManag
                                 <div className="min-w-0 flex-[1_1_220px]">
                                     <div className="break-words text-sm font-medium leading-5">{i.email}</div>
                                     <div className="text-[13px] leading-[18px] text-sub">
-                                        {roleName(i.role)}{i.inviter_name && `, invited by ${i.inviter_name}`}.{i.expires_at && ` Expires ${shortDay(isoDay(new Date(i.expires_at)))}.`}
+                                        {i.source === 'meenits'
+                                            ? `${roleName(i.role)}, from your Meenits workspace. Joins automatically the first time they sign in here.`
+                                            : <>{roleName(i.role)}{i.inviter_name && `, invited by ${i.inviter_name}`}.{i.expires_at && ` Expires ${shortDay(isoDay(new Date(i.expires_at)))}.`}</>}
                                     </div>
                                 </div>
                                 <Button kind="stroke" className="h-9 max-sm:h-11" onClick={() => router.delete(route('team.invitations.destroy', i.id), { preserveScroll: true })}>Cancel invitation</Button>

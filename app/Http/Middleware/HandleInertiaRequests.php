@@ -68,15 +68,25 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Team-type Meenits orgs (from the session, populated at SSO login) whose Trac team
-     * the user is not yet a member of. {@see Auth\MeenitsSsoController::cacheMeenitsOrganizations}
+     * Team-type Meenits orgs whose Trac team the user is not yet a member of.
+     *
+     * Sign-in seats them in every org workspace that already exists, so what is
+     * left here is the orgs with no Trac workspace yet — the prompt that offers to
+     * start one. Reads User::meenitsOrgs(), not the session alone: a session
+     * restored from a "remember me" cookie has no session copy, and the banner
+     * used to vanish for everyone in that state.
+     * {@see Auth\MeenitsSsoController::cacheMeenitsOrganizations}
      *
      * @return list<array{uuid:string,name:string,role:string}>
      */
     private function pendingWorkspaceInvites(?User $user): array
     {
-        $orgs = session('meenits_orgs');
-        if (! $user || ! is_array($orgs) || $orgs === []) {
+        if (! $user) {
+            return [];
+        }
+
+        $orgs = $user->meenitsOrgs();
+        if ($orgs === []) {
             return [];
         }
 

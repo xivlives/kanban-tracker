@@ -29,7 +29,37 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'meenits_orgs' => 'array',
+            'meenits_orgs_synced_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The Meenits orgs this person belongs to, as of their last sign-in.
+     *
+     * The session copy wins when it is there — it is the freshest — but the row
+     * is what makes a restored session (remember-me) know anything at all.
+     */
+    public function meenitsOrgs(): array
+    {
+        $session = session('meenits_orgs');
+
+        if (is_array($session) && $session !== []) {
+            return $session;
+        }
+
+        return is_array($this->meenits_orgs) ? $this->meenits_orgs : [];
+    }
+
+    /** Keep the list with the user, and in the session for this request onward. */
+    public function rememberMeenitsOrgs(array $orgs): void
+    {
+        session(['meenits_orgs' => $orgs]);
+
+        $this->forceFill([
+            'meenits_orgs' => $orgs,
+            'meenits_orgs_synced_at' => now(),
+        ])->save();
     }
 
     public function projects()
@@ -79,9 +109,12 @@ class User extends Authenticatable
             }
         }
 
-        // Default to a team the user owns (their personal workspace), not the
-        // oldest team they merely belong to.
+        // A shared workspace before a personal one. Everybody gets a personal team
+        // the second they first sign in, so it is always the oldest thing they own
+        // — picking by age landed people in an empty room while their org's
+        // meetings, boards and colleagues sat in the workspace next door.
         return $this->teams()
+            ->orderByRaw('teams.meenits_org_uuid is not null desc')
             ->orderByRaw('teams.owner_id = ? desc', [$this->id])
             ->orderBy('teams.created_at')
             ->first();

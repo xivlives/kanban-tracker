@@ -39,6 +39,10 @@ class TeamMemberController extends Controller
                     'id' => $i->id,
                     'email' => $i->email,
                     'role' => $i->role,
+                    // 'meenits' means nobody sent this: it is a colleague from the
+                    // Meenits org who has not opened Trac yet. The page says so
+                    // rather than naming an inviter who never clicked anything.
+                    'source' => $i->source ?? 'manual',
                     'inviter_name' => $i->inviter?->name,
                     'created_at' => $i->created_at,
                     'expires_at' => $i->expires_at,
