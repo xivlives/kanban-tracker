@@ -139,6 +139,35 @@ class BoardScopeTest extends TestCase
         $this->assertNotContains($hereBoard->id, Board::query()->pluck('id')->all());
     }
 
+    public function test_the_project_page_switches_you_over_instead_of_a_bare_404(): void
+    {
+        ['user' => $user, 'here' => $here, 'there' => $there, 'thereProject' => $thereProject] = $this->twoWorkspaces();
+
+        $this->actingAs($user)
+            ->withSession(['current_team_id' => $here->id])
+            ->get('/projects/' . $thereProject->id)
+            ->assertOk();
+
+        $this->assertSame($there->id, session('current_team_id'));
+    }
+
+    public function test_a_project_you_do_not_belong_to_says_so_rather_than_404(): void
+    {
+        ['thereProject' => $thereProject] = $this->twoWorkspaces();
+
+        $outsider = User::factory()->create();
+        $own = Team::create(['name' => 'Mine', 'slug' => 'mine', 'owner_id' => $outsider->id]);
+        $own->users()->attach($outsider->id, ['role' => 'owner', 'joined_at' => now()]);
+
+        $this->actingAs($outsider)
+            ->withSession(['current_team_id' => $own->id])
+            ->get('/projects/' . $thereProject->id)
+            ->assertRedirect('/dashboard')
+            ->assertSessionHas('error');
+
+        $this->assertSame($own->id, session('current_team_id'), 'A refusal must not move them.');
+    }
+
     public function test_switching_away_from_a_board_does_not_bounce_you_back_into_its_workspace(): void
     {
         ['user' => $user, 'here' => $here, 'there' => $there, 'thereBoard' => $thereBoard] = $this->twoWorkspaces();

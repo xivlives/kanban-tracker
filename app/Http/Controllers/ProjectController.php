@@ -48,14 +48,40 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function show(Project $project): Response
+    /**
+     * The project page — the second door that may be opened from another
+     * workspace (a bookmark, a link, the browser's Back button).
+     *
+     * Bound through the team scope it would simply 404, which read as "this
+     * does not exist" to someone who owns it. Look it up unscoped instead and
+     * answer honestly: switch you into its workspace if you belong there, send
+     * you to the dashboard with a reason if you don't, 404 only if it really is
+     * gone. Same shape as BoardController@show.
+     */
+    public function show(Request $request, int $project): Response|RedirectResponse
     {
-        abort_unless(auth()->user()->belongsToTeam($project->team), 403);
+        $model = Project::withoutGlobalScope('team')->with('team')->find($project);
+        $team = $model?->team;
+        $user = $request->user();
+
+        abort_unless($model && $team, 404);
+
+        if (! $user->belongsToTeam($team)) {
+            return redirect()->route('dashboard')
+                ->with('error', "You don't have access to that project. Ask a workspace admin to add you.");
+        }
+
+        if ($user->currentTeam()?->id !== $team->id) {
+            // Arrived from another workspace: switch to it, so the sidebar and
+            // every list on the page agree with what is on screen.
+            session(['current_team_id' => $team->id]);
+            $user->forgetCurrentTeam();
+        }
 
         return Inertia::render('Projects/Show', [
-            'project' => $project->withoutRelations(),
-            'boards' => $this->boardsOf($project),
-            'users' => $project->team->users()->get(['users.id', 'users.name', 'users.email']),
+            'project' => $model->withoutRelations(),
+            'boards' => $this->boardsOf($model),
+            'users' => $team->users()->get(['users.id', 'users.name', 'users.email']),
         ]);
     }
 
