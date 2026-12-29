@@ -139,6 +139,38 @@ class BoardScopeTest extends TestCase
         $this->assertNotContains($hereBoard->id, Board::query()->pluck('id')->all());
     }
 
+    public function test_switching_away_from_a_board_does_not_bounce_you_back_into_its_workspace(): void
+    {
+        ['user' => $user, 'here' => $here, 'there' => $there, 'thereBoard' => $thereBoard] = $this->twoWorkspaces();
+
+        // Open a board in "There", then switch to "Here" from that page.
+        $this->actingAs($user)->withSession(['current_team_id' => $there->id])
+            ->get('/boards/' . $thereBoard->id)->assertOk();
+
+        $this->actingAs($user)
+            ->withSession(['current_team_id' => $there->id])
+            ->from('/boards/' . $thereBoard->id)
+            ->post('/teams/' . $here->id . '/switch')
+            ->assertRedirect('/dashboard');
+
+        // Follow it: landing back on the board would put you straight back in
+        // its workspace, which is exactly what used to undo the switch.
+        $this->actingAs($user)->get('/dashboard')->assertOk();
+
+        $this->assertSame($here->id, session('current_team_id'), 'The switch was undone by the board page.');
+    }
+
+    public function test_switching_from_a_neutral_page_still_returns_you_there(): void
+    {
+        ['user' => $user, 'here' => $here, 'there' => $there] = $this->twoWorkspaces();
+
+        $this->actingAs($user)
+            ->withSession(['current_team_id' => $there->id])
+            ->from('/profile')
+            ->post('/teams/' . $here->id . '/switch')
+            ->assertRedirect('/profile');
+    }
+
     public function test_with_no_current_workspace_nothing_is_visible(): void
     {
         $stranger = User::factory()->create();
