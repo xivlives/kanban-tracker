@@ -53,12 +53,12 @@ return [
         'password_client_secret' => env('MEENITS_PASSWORD_GRANT_CLIENT_SECRET'),
         'redirect' => env('MEENITS_REDIRECT_URI', 'https://trac.meenits.app/auth/meenits/callback'),
         // Where Meenits itself opens: the same place people sign in.
-        'url' => preg_replace('#/oauth/authorize/?$#', '', env('MEENITS_AUTHORIZE_URL', 'https://app.meenits.app/oauth/authorize')),
-        'authorize_url' => env('MEENITS_AUTHORIZE_URL', 'https://app.meenits.app/oauth/authorize'),
-        'token_url' => env('MEENITS_TOKEN_URL', 'https://app.meenits.app/oauth/token'),
-        'userinfo_url' => env('MEENITS_USERINFO_URL', 'https://app.meenits.app/api/user'),
+        'url' => preg_replace('#/oauth/authorize/?$#', '', env('MEENITS_AUTHORIZE_URL', 'https://space.meenits.app/oauth/authorize')),
+        'authorize_url' => env('MEENITS_AUTHORIZE_URL', 'https://space.meenits.app/oauth/authorize'),
+        'token_url' => env('MEENITS_TOKEN_URL', 'https://space.meenits.app/oauth/token'),
+        'userinfo_url' => env('MEENITS_USERINFO_URL', 'https://space.meenits.app/api/user'),
         // The user's Meenits orgs (workspaces) — used to offer "join this org's workspace".
-        'organizations_url' => env('MEENITS_ORGS_URL', 'https://app.meenits.app/api/user/organizations'),
+        'organizations_url' => env('MEENITS_ORGS_URL', 'https://space.meenits.app/api/user/organizations'),
     ],
 
 ];
