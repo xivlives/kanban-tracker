@@ -51,6 +51,9 @@ trait TakesWorkspaceSeat
         app(WorkspaceMembership::class)->settlePendingFor($user, $team);
 
         session(['current_team_id' => $team->id]);
+        // They may have become a member after currentTeam() was already asked
+        // this request — the memo would still hold the old answer.
+        $user->forgetCurrentTeam();
 
         return $team;
     }

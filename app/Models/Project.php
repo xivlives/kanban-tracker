@@ -23,12 +23,12 @@ class Project extends Model
         'description',
     ];
 
-    /** Same chokepoint as Board: never reachable outside the user's teams. */
+    /** Same chokepoint as Board: never reachable outside the current workspace. */
     protected static function booted(): void
     {
         static::addGlobalScope('team', function (Builder $query) {
             if (Auth::check()) {
-                $query->whereIn($query->getModel()->getTable() . '.team_id', Auth::user()->teamIds());
+                $query->where($query->getModel()->getTable() . '.team_id', Auth::user()->currentTeamId() ?? 0);
             }
         });
     }

@@ -27,16 +27,24 @@ class Board extends Model
 
     /**
      * Global scope (security chokepoint): a user can only ever query boards
-     * belonging to a team they're a member of. Applied on every authenticated
-     * web request — so route-model binding, relations and ad-hoc queries are
-     * all team-bounded automatically. Skipped when no web user is authenticated
-     * (e.g. the token API / queue jobs), which scope by team explicitly instead.
+     * belonging to the workspace they are currently in — not every workspace
+     * they belong to. Switching workspaces therefore hides the other one's
+     * boards, instead of leaving a board from the workspace next door open and
+     * editable. Applied on every authenticated web request — route-model
+     * binding, relations and ad-hoc queries are all bounded automatically.
+     * Skipped when no web user is authenticated (e.g. the token API / queue
+     * jobs), which scope by team explicitly instead.
+     *
+     * The one door across workspaces is BoardController@show: it looks the
+     * board up withoutGlobalScope('team'), checks membership, and switches
+     * current_team_id before the page is built — so the scope agrees with it.
      */
     protected static function booted(): void
     {
         static::addGlobalScope('team', function (Builder $query) {
             if (Auth::check()) {
-                $query->whereIn($query->getModel()->getTable() . '.team_id', Auth::user()->teamIds());
+                // No current team => nothing visible, same as the old empty whereIn.
+                $query->where($query->getModel()->getTable() . '.team_id', Auth::user()->currentTeamId() ?? 0);
             }
         });
     }

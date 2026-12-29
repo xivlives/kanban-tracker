@@ -84,12 +84,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('boards/{board}', [BoardController::class, 'update'])->name('boards.update');
     Route::delete('boards/{board}', [BoardController::class, 'destroy'])->name('boards.destroy');
     // Board views (Jira-style tabs): Summary · Timeline · Board · Backlog · Calendar · List · Goals
-    Route::get('boards/{board}/summary', [BoardController::class, 'summary'])->name('boards.summary');
-    Route::get('boards/{board}/timeline', [BoardController::class, 'timeline'])->name('boards.timeline');
-    Route::get('boards/{board}/backlog', [BoardController::class, 'backlog'])->name('boards.backlog');
-    Route::get('boards/{board}/calendar', [BoardController::class, 'calendar'])->name('boards.calendar');
-    Route::get('boards/{board}/list', [BoardController::class, 'list'])->name('boards.list');
-    Route::get('boards/{board}/goals', [BoardController::class, 'goals'])->name('boards.goals');
+    //
+    // Route-model binding here is bounded to the current workspace, so a tab link
+    // saved while in another workspace no longer resolves. Rather than a bare 404,
+    // hand it to boards.show — the one place allowed to look across workspaces:
+    // it either switches you into the right one or says plainly that you can't
+    // get in. Only the GETs; a PUT/DELETE that misses stays a 404.
+    $crossWorkspace = fn (Request $request) => redirect()->route('boards.show', $request->route('board'));
+
+    Route::get('boards/{board}/summary', [BoardController::class, 'summary'])->missing($crossWorkspace)->name('boards.summary');
+    Route::get('boards/{board}/timeline', [BoardController::class, 'timeline'])->missing($crossWorkspace)->name('boards.timeline');
+    Route::get('boards/{board}/backlog', [BoardController::class, 'backlog'])->missing($crossWorkspace)->name('boards.backlog');
+    Route::get('boards/{board}/calendar', [BoardController::class, 'calendar'])->missing($crossWorkspace)->name('boards.calendar');
+    Route::get('boards/{board}/list', [BoardController::class, 'list'])->missing($crossWorkspace)->name('boards.list');
+    Route::get('boards/{board}/goals', [BoardController::class, 'goals'])->missing($crossWorkspace)->name('boards.goals');
 
     // Tasks
     Route::post('tasks', [TaskController::class, 'store'])->name('tasks.store');

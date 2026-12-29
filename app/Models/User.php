@@ -91,20 +91,52 @@ class User extends Authenticatable
         return $this->hasMany(Team::class, 'owner_id');
     }
 
-    /** IDs of teams this user belongs to (uses the cached relation — one query/request). */
+    /**
+     * IDs of every team this user belongs to (cached relation — one query/request).
+     *
+     * Not what bounds boards and projects: those follow currentTeamId(), so that
+     * switching workspace actually hides the other one's work. Use this only
+     * where "any workspace of theirs" is genuinely what you mean.
+     */
     public function teamIds(): array
     {
         return $this->teams->pluck('id')->all();
+    }
+
+    /**
+     * Per-request memo for currentTeam(): ['key' => …, 'team' => …].
+     * The Board/Project global scope asks for the current team on every query,
+     * so without this a single page would run the lookup dozens of times.
+     */
+    protected ?array $currentTeamMemo = null;
+
+    /** Drop the memo — call after joining a team or changing current_team_id mid-request. */
+    public function forgetCurrentTeam(): void
+    {
+        $this->currentTeamMemo = null;
+    }
+
+    /** The active team's id, or null. What the Board/Project scope bounds on. */
+    public function currentTeamId(): ?int
+    {
+        return $this->currentTeam()?->id;
     }
 
     /** The active team: the session's current_team_id (if a member), else the first team. */
     public function currentTeam(): ?Team
     {
         $id = session('current_team_id');
+        $key = $id ?: '~fallback';
+
+        if ($this->currentTeamMemo !== null && $this->currentTeamMemo['key'] === $key) {
+            return $this->currentTeamMemo['team'];
+        }
 
         if ($id) {
             $team = $this->teams()->where('teams.id', $id)->first();
             if ($team) {
+                $this->currentTeamMemo = ['key' => $key, 'team' => $team];
+
                 return $team;
             }
         }
@@ -113,11 +145,15 @@ class User extends Authenticatable
         // the second they first sign in, so it is always the oldest thing they own
         // — picking by age landed people in an empty room while their org's
         // meetings, boards and colleagues sat in the workspace next door.
-        return $this->teams()
+        $team = $this->teams()
             ->orderByRaw('teams.meenits_org_uuid is not null desc')
             ->orderByRaw('teams.owner_id = ? desc', [$this->id])
             ->orderBy('teams.created_at')
             ->first();
+
+        $this->currentTeamMemo = ['key' => $key, 'team' => $team];
+
+        return $team;
     }
 
     public function belongsToTeam(Team $team): bool

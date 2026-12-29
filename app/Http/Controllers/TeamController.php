@@ -14,6 +14,7 @@ class TeamController extends Controller
         abort_unless($request->user()->belongsToTeam($team), 403);
 
         $request->session()->put('current_team_id', $team->id);
+        $request->user()->forgetCurrentTeam();
 
         return back()->with('success', "Switched to {$team->name}.");
     }

@@ -60,6 +60,7 @@ class WorkspaceMembership
         }
 
         $this->settlePendingFor($user);
+        $user->forgetCurrentTeam();
 
         return $landing;
     }

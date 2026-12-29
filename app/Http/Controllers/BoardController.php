@@ -71,6 +71,7 @@ class BoardController extends Controller
             // Arrived from another workspace (a Meenits link, a bookmark): switch to it,
             // so the sidebar and every list on the page agree with what is on screen.
             session(['current_team_id' => $team->id]);
+            $user->forgetCurrentTeam();
         }
 
         $tasks = $model->tasks()
